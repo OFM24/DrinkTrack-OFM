@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DrinkTrack.Application\DrinkTrack.Application.csproj" />
+    <ProjectReference Include="..\Artifact.DrinkTrack.MySql\Artifact.DrinkTrack.MySql.csproj" />
+  </ItemGroup>
+</Project>

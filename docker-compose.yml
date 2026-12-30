@@ -1,0 +1,40 @@
+# DrinkTrack y su base de datos. Copia .env.example a .env y rellénalo antes de arrancar.
+name: drinktrack
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?define MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_DATABASE: drinktrack
+      MYSQL_USER: drinktrack
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?define MYSQL_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3311}:3306"
+    volumes:
+      - drinktrack-mysql:/var/lib/mysql
+    healthcheck:
+      # Por TCP: durante la inicialización MySQL solo atiende por el socket local.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u drinktrack -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    build: .
+    image: drinktrack
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DrinkTrack: Server=mysql;Database=drinktrack;User ID=drinktrack;Password=${MYSQL_PASSWORD}
+      DrinkTrack__MasterKey: ${DRINKTRACK_MASTER_KEY:?define DRINKTRACK_MASTER_KEY en .env}
+      DrinkTrack__Proxies__0: ${DRINKTRACK_PROXY:-}
+      DrinkTrack__Sso__Authority: ${SSO_AUTHORITY:?define SSO_AUTHORITY en .env}
+      DrinkTrack__Sso__ClientId: ${SSO_CLIENT_ID:-drinktrack}
+      DrinkTrack__Sso__ClientSecret: ${SSO_CLIENT_SECRET:?define SSO_CLIENT_SECRET en .env}
+    ports:
+      # Solo en local: para publicarlo, pon delante un proxy con HTTPS.
+      - "127.0.0.1:${DRINKTRACK_PORT:-8091}:8080"
+volumes:
+  drinktrack-mysql:
