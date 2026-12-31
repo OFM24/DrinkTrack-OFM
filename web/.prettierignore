@@ -1,0 +1,6 @@
+# Generado o traído de fuera.
+src/api.gen.ts
+openapi.json
+package-lock.json
+vendor
+dist

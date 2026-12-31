@@ -19,7 +19,8 @@ public class UnlockedAchievements(IAchievementRepository achievements) : IDomain
     public async Task<IReadOnlyList<AchievementView>> OfAsync(Guid participant, CancellationToken ct)
     {
         var mine = _unlocked.Where(a => a.ParticipantId == participant).OrderBy(a => a.Code, StringComparer.Ordinal).ToList();
-        if (mine.Count == 0) return [];
+        if (mine.Count == 0)
+            return [];
         var catalog = (await achievements.CatalogAsync(ct)).ToDictionary(a => a.Code);
         return [.. mine.Select(a => new AchievementView(a.Code, catalog[a.Code].Name, catalog[a.Code].Description, a.At, 1))];
     }

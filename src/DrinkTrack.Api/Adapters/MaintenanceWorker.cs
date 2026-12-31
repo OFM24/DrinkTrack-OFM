@@ -15,11 +15,22 @@ public class MaintenanceWorker(IServiceScopeFactory scopes, TimeProvider clock, 
                 await using var scope = scopes.CreateAsyncScope();
                 var maintenance = scope.ServiceProvider.GetRequiredService<Maintenance>();
                 await maintenance.CloseExpiredEventsAsync(stopping);
-                if (minute % 60 == 0) await maintenance.RefreshMayorsAsync(stopping);
+                if (minute % 60 == 0)
+                    await maintenance.RefreshMayorsAsync(stopping);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "Ha fallado el mantenimiento. Se repite en un minuto."); }
-            try { if (!await timer.WaitForNextTickAsync(stopping)) return; }
-            catch (OperationCanceledException) { return; }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogWarning(ex, "Ha fallado el mantenimiento. Se repite en un minuto.");
+            }
+            try
+            {
+                if (!await timer.WaitForNextTickAsync(stopping))
+                    return;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
     }
 }

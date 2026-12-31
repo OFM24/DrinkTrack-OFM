@@ -22,15 +22,35 @@ public class RecordTests(ApiFactory api)
     {
         var admin = await api.PersonAsync(admin: true);
         var catalog = (await admin.ReadAsync("/bebidas")).AsArray().Where(d => d!.Text("id").StartsWith("0d000000")).ToList();
-        Assert.Equal(["Beer", "Cider", "Liqueur", "Mixed", "Shot", "Vermouth", "Wine"], catalog.Select(d => d!.Text("category")).Distinct().Order());
+        Assert.Equal(
+            ["Beer", "Cider", "Liqueur", "Mixed", "Shot", "Vermouth", "Wine"],
+            catalog.Select(d => d!.Text("category")).Distinct().Order()
+        );
         var formats = catalog.SelectMany(d => d!["formats"]!.AsArray()).ToList();
         Assert.True(catalog.Count >= 30 && formats.Count >= 60);
-        Assert.All(formats, f => Assert.Equal(Points.Suggested(AlcoholMetricsService.Of(new((int)f!.Number("volumeMl")), new(f!.Number("alcoholPercentage")))).Value, (int)f!.Number("points")));
+        Assert.All(formats, f =>
+            Assert.Equal(
+                Points.Suggested(AlcoholMetricsService.Of(new((int)f!.Number("volumeMl")), new(f!.Number("alcoholPercentage")))).Value,
+                (int)f!.Number("points")
+            )
+        );
 
         // Un administrador cambia los puntos de una, y repetir los scripts no lo deshace.
         var (drink, format) = (catalog[^1]!.Text("id"), catalog[^1]!["formats"]![0]!.Text("id"));
-        await admin.PutAsync($"/bebidas/{drink}/formatos/{format}", new { name = "Copa", volumeMl = 50, alcoholPercentage = 38, points = 7 });
-        async Task<string> Counts() => await api.QueryAsync<string>("SELECT CONCAT_WS(',', (SELECT COUNT(*) FROM drinks), (SELECT COUNT(*) FROM drink_formats), (SELECT COUNT(*) FROM achievements), (SELECT COUNT(*) FROM turns))");
+        await admin.PutAsync(
+            $"/bebidas/{drink}/formatos/{format}",
+            new
+            {
+                name = "Copa",
+                volumeMl = 50,
+                alcoholPercentage = 38,
+                points = 7,
+            }
+        );
+        async Task<string> Counts() =>
+            await api.QueryAsync<string>(
+                "SELECT CONCAT_WS(',', (SELECT COUNT(*) FROM drinks), (SELECT COUNT(*) FROM drink_formats), (SELECT COUNT(*) FROM achievements), (SELECT COUNT(*) FROM turns))"
+            );
         var before = await Counts();
         var assembly = typeof(Artifact.DrinkTrack.MySql.ServiceExtensions).Assembly;
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".sql")).Order())
@@ -52,7 +72,8 @@ public class RecordTests(ApiFactory api)
         await connection.OpenAsync();
         await using var command = new MySqlConnector.MySqlCommand("SELECT name, normalized_name FROM drinks", connection);
         await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync()) Assert.Equal(Text.Normalize(reader.GetString(0)), reader.GetString(1));
+        while (await reader.ReadAsync())
+            Assert.Equal(Text.Normalize(reader.GetString(0)), reader.GetString(1));
     }
 
     [Fact]
@@ -64,13 +85,32 @@ public class RecordTests(ApiFactory api)
         Assert.Null(home["last"]);
 
         var (tercio, bar) = (await ana.Http.FormatAsync(), await ana.VenueAsync("Bar " + Guid.NewGuid()));
-        var first = await ana.SendAsync("/consumiciones", new { formatId = tercio, venueId = bar, price = 2.5 });
-        Assert.Equal(("Cerveza", 3m, 2.5m), (first["consumption"]!.Text("drinkName"), first["consumption"]!.Number("points"), first["consumption"]!.Number("price")));
+        var first = await ana.SendAsync(
+            "/consumiciones",
+            new
+            {
+                formatId = tercio,
+                venueId = bar,
+                price = 2.5,
+            }
+        );
+        Assert.Equal(
+            ("Cerveza", 3m, 2.5m),
+            (first["consumption"]!.Text("drinkName"), first["consumption"]!.Number("points"), first["consumption"]!.Number("price"))
+        );
         Assert.Contains("estreno", Codes(first));
         Assert.Contains("alcalde", Codes(first)); // Primera y única en el bar.
 
         Assert.Equal(Conflict, await ana.PostStatusAsync("/consumiciones", new { formatId = tercio })); // Doble toque.
-        var second = await ana.SendAsync("/consumiciones", new { formatId = tercio, quantity = 2, confirmed = true });
+        var second = await ana.SendAsync(
+            "/consumiciones",
+            new
+            {
+                formatId = tercio,
+                quantity = 2,
+                confirmed = true,
+            }
+        );
         Assert.Empty(Codes(second));
 
         home = await ana.ReadAsync("/inicio");
@@ -78,12 +118,23 @@ public class RecordTests(ApiFactory api)
         Assert.Equal(tercio, home["quick"]![0]!.Text("formatId"));
 
         var id = second["consumption"]!.Text("id");
-        var corrected = await ana.PutAsync($"/consumiciones/{id}", new { quantity = 1, at = Night(1, 23), venueId = bar, price = 3 });
+        var corrected = await ana.PutAsync(
+            $"/consumiciones/{id}",
+            new
+            {
+                quantity = 1,
+                at = Night(1, 23),
+                venueId = bar,
+                price = 3,
+            }
+        );
         Assert.Equal((3m, bar), (corrected.Number("points"), corrected.Text("venueId")));
         Assert.Equal(NoContent, await ana.DeleteAsync($"/consumiciones/{id}"));
         Assert.Equal(NotFound, await ana.DeleteAsync($"/consumiciones/{id}"));
         Assert.Equal(3, (await ana.ReadAsync("/perfil")).Number("points"));
-        Assert.Contains((await ana.ReadAsync("/perfil"))["achievements"]!.AsArray(), a => a!.Text("code") == "estreno" && a!["unlockedAt"] is not null);
+        Assert.Contains((await ana.ReadAsync("/perfil"))["achievements"]!.AsArray(), a =>
+            a!.Text("code") == "estreno" && a!["unlockedAt"] is not null
+        );
     }
 
     [Fact]
@@ -95,11 +146,55 @@ public class RecordTests(ApiFactory api)
         Assert.Equal(Forbidden, await luis.DeleteAsync($"/consumiciones/{id}"));
         Assert.Equal(Forbidden, await luis.PutStatusAsync($"/consumiciones/{id}", new { quantity = 1, at = DateTime.UtcNow }));
         Assert.Null((await luis.ReadAsync("/actividad"))["consumptions"]!.AsArray().Single(c => c!.Text("id") == id)!["price"]);
-        Assert.Equal(BadRequest, await ana.PostStatusAsync("/consumiciones", new { formatId = tercio, price = -1, confirmed = true }));
-        Assert.Equal(BadRequest, await ana.PostStatusAsync("/consumiciones", new { formatId = tercio, quantity = 99, confirmed = true }));
-        Assert.Equal(BadRequest, await ana.PostStatusAsync("/consumiciones", new { formatId = tercio, at = DateTime.UtcNow.AddHours(1), confirmed = true }));
+        Assert.Equal(
+            BadRequest,
+            await ana.PostStatusAsync(
+                "/consumiciones",
+                new
+                {
+                    formatId = tercio,
+                    price = -1,
+                    confirmed = true,
+                }
+            )
+        );
+        Assert.Equal(
+            BadRequest,
+            await ana.PostStatusAsync(
+                "/consumiciones",
+                new
+                {
+                    formatId = tercio,
+                    quantity = 99,
+                    confirmed = true,
+                }
+            )
+        );
+        Assert.Equal(
+            BadRequest,
+            await ana.PostStatusAsync(
+                "/consumiciones",
+                new
+                {
+                    formatId = tercio,
+                    at = DateTime.UtcNow.AddHours(1),
+                    confirmed = true,
+                }
+            )
+        );
         Assert.Equal(NotFound, await ana.PostStatusAsync("/consumiciones", new { formatId = Guid.NewGuid() }));
-        Assert.Equal(NotFound, await ana.PostStatusAsync("/consumiciones", new { formatId = tercio, venueId = Guid.NewGuid(), confirmed = true }));
+        Assert.Equal(
+            NotFound,
+            await ana.PostStatusAsync(
+                "/consumiciones",
+                new
+                {
+                    formatId = tercio,
+                    venueId = Guid.NewGuid(),
+                    confirmed = true,
+                }
+            )
+        );
     }
 
     [Fact]
@@ -109,13 +204,25 @@ public class RecordTests(ApiFactory api)
         var bar = await ana.VenueAsync("Bar " + Guid.NewGuid());
         var id = (await ana.DrinkAsync(await ana.Http.FormatAsync("Vermut", "Vaso"), bar, quantity: 3))["consumption"]!.Text("id");
         var mine = (await luis.SendAsync($"/consumiciones/{id}/yo-tambien"))["consumption"]!;
-        Assert.Equal(("Vermut", "Vaso", bar, 1m, true), (mine.Text("drinkName"), mine.Text("formatName"), mine.Text("venueId"), mine.Number("quantity"), mine["isMine"]!.GetValue<bool>()));
+        Assert.Equal(
+            ("Vermut", "Vaso", bar, 1m, true),
+            (
+                mine.Text("drinkName"),
+                mine.Text("formatName"),
+                mine.Text("venueId"),
+                mine.Number("quantity"),
+                mine["isMine"]!.GetValue<bool>()
+            )
+        );
         Assert.Equal(Conflict, await luis.PostStatusAsync($"/consumiciones/{id}/yo-tambien"));
 
         await ana.PutAsync($"/consumiciones/{id}/reaccion", new { type = "Cheers" });
         await luis.PutAsync($"/consumiciones/{id}/reaccion", new { type = "Cheers" });
         var reactions = (await luis.PutAsync($"/consumiciones/{id}/reaccion", new { type = "Fire" }))["reactions"]!.AsArray();
-        Assert.Equal([("Cheers", 1m, false), ("Fire", 1m, true)], reactions.Select(r => (r!.Text("type"), r!.Number("count"), r!["mine"]!.GetValue<bool>())));
+        Assert.Equal(
+            [("Cheers", 1m, false), ("Fire", 1m, true)],
+            reactions.Select(r => (r!.Text("type"), r!.Number("count"), r!["mine"]!.GetValue<bool>()))
+        );
         Assert.Single((await luis.PutAsync($"/consumiciones/{id}/reaccion", new { type = (string?)null }))["reactions"]!.AsArray());
     }
 
@@ -123,9 +230,14 @@ public class RecordTests(ApiFactory api)
     public async Task Los_que_apuntan_a_la_vez_no_se_pisan()
     {
         var team = new List<Person>();
-        for (var i = 0; i < 6; i++) team.Add(await api.PersonAsync("P" + i)); // El SSO de mentira solo atiende a uno cada vez.
+        for (var i = 0; i < 6; i++)
+            team.Add(await api.PersonAsync("P" + i)); // El SSO de mentira solo atiende a uno cada vez.
         var (tercio, bar) = (await team[0].Http.FormatAsync(), await team[0].VenueAsync("Bar " + Guid.NewGuid()));
-        var all = await Task.WhenAll(team.SelectMany(p => Enumerable.Range(0, 4).Select(_ => p.PostStatusAsync("/consumiciones", new { formatId = tercio, venueId = bar }))));
+        var all = await Task.WhenAll(
+            team.SelectMany(p =>
+                Enumerable.Range(0, 4).Select(_ => p.PostStatusAsync("/consumiciones", new { formatId = tercio, venueId = bar }))
+            )
+        );
         Assert.Equal((6, 18), (all.Count(s => s == OK), all.Count(s => s == Conflict))); // De cada uno entra una: las otras son doble toque.
         Assert.Equal(1, await api.QueryAsync<long>($"SELECT COUNT(*) FROM venue_mayors WHERE venue_id = '{bar}' AND until IS NULL"));
         Assert.Equal(6, await api.QueryAsync<long>($"SELECT COUNT(*) FROM consumptions WHERE venue_id = '{bar}'"));
@@ -135,13 +247,60 @@ public class RecordTests(ApiFactory api)
     public async Task Los_locales_no_se_duplican_y_las_casas_son_privadas()
     {
         var (ana, luis, name) = (await api.PersonAsync(), await api.PersonAsync("Luis"), Guid.NewGuid().ToString("N"));
-        var bar = (await ana.SendAsync("/locales", new { name = "Bar Pepé " + name, type = "Bar", locality = "Ávila", latitude = 40.65, longitude = -4.7 })).Text("id");
-        Assert.Equal(bar, (await luis.SendAsync("/locales", new { name = " bar  pepe " + name, type = "Pub", locality = "avila" })).Text("id"));
+        var bar = (
+            await ana.SendAsync(
+                "/locales",
+                new
+                {
+                    name = "Bar Pepé " + name,
+                    type = "Bar",
+                    locality = "Ávila",
+                    latitude = 40.65,
+                    longitude = -4.7,
+                }
+            )
+        ).Text("id");
+        Assert.Equal(
+            bar,
+            (
+                await luis.SendAsync(
+                    "/locales",
+                    new
+                    {
+                        name = " bar  pepe " + name,
+                        type = "Pub",
+                        locality = "avila",
+                    }
+                )
+            ).Text("id")
+        );
         Assert.Equal(Forbidden, await luis.PutStatusAsync($"/locales/{bar}", new { name = "Mío", type = "Bar" }));
         Assert.Equal(Forbidden, await ana.PutStatusAsync($"/locales/{bar}/archivado", new { archived = true }));
-        Assert.Equal(BadRequest, await ana.PostStatusAsync("/locales", new { name = "Medio", type = "Bar", latitude = 40 }));
+        Assert.Equal(
+            BadRequest,
+            await ana.PostStatusAsync(
+                "/locales",
+                new
+                {
+                    name = "Medio",
+                    type = "Bar",
+                    latitude = 40,
+                }
+            )
+        );
 
-        var house = (await ana.SendAsync("/locales", new { name = "Casa de Ana", type = "Home", latitude = 40, longitude = -4 })).Text("id");
+        var house = (
+            await ana.SendAsync(
+                "/locales",
+                new
+                {
+                    name = "Casa de Ana",
+                    type = "Home",
+                    latitude = 40,
+                    longitude = -4,
+                }
+            )
+        ).Text("id");
         Assert.Equal(0, await api.QueryAsync<long>($"SELECT COUNT(latitude) FROM venues WHERE id = '{house}'"));
         Assert.NotEqual(house, (await luis.SendAsync("/locales", new { name = "Casa de Ana", type = "Home" })).Text("id"));
         Assert.DoesNotContain((await luis.ReadAsync("/locales")).AsArray(), v => v!.Text("id") == house);
@@ -158,7 +317,16 @@ public class RecordTests(ApiFactory api)
         // Una ronda en casa de Ana: en la ruta de Luis sale la parada, pero no se puede abrir.
         var group = await ana.SendAsync("/grupos", new { name = "Casa" });
         await luis.SendAsync("/grupos/entrar", new { code = group.Text("inviteCode") });
-        await ana.SendAsync("/rondas", new { formatId = await ana.Http.FormatAsync(), people = new[] { luis.Id }, venueId = house, confirmed = true });
+        await ana.SendAsync(
+            "/rondas",
+            new
+            {
+                formatId = await ana.Http.FormatAsync(),
+                people = new[] { luis.Id },
+                venueId = house,
+                confirmed = true,
+            }
+        );
         var night = (await luis.ReadAsync("/noches"))[0]!.Text("date");
         var stop = (await luis.ReadAsync($"/noches/{night}"))["stops"]!.AsArray().Single()!;
         Assert.Equal(("Una casa", true), (stop.Text("venueName"), stop["isPrivate"]!.GetValue<bool>()));
@@ -166,22 +334,89 @@ public class RecordTests(ApiFactory api)
 
         var admin = await api.PersonAsync(admin: true);
         await admin.PutAsync($"/locales/{bar}/archivado", new { archived = true });
-        Assert.Equal(BadRequest, await ana.PostStatusAsync("/consumiciones", new { formatId = await ana.Http.FormatAsync(), venueId = bar, confirmed = true }));
+        Assert.Equal(
+            BadRequest,
+            await ana.PostStatusAsync(
+                "/consumiciones",
+                new
+                {
+                    formatId = await ana.Http.FormatAsync(),
+                    venueId = bar,
+                    confirmed = true,
+                }
+            )
+        );
     }
 
     [Fact]
     public async Task Bebidas_propias_y_permisos()
     {
         var (ana, admin, name) = (await api.PersonAsync(), await api.PersonAsync(admin: true), "Licor " + Guid.NewGuid().ToString("N"));
-        var drink = await ana.SendAsync("/bebidas", new { name, category = "Shot", formats = new[] { new { name = "Chupito", volumeMl = 30, alcoholPercentage = 40 } } });
+        var drink = await ana.SendAsync(
+            "/bebidas",
+            new
+            {
+                name,
+                category = "Shot",
+                formats = new[]
+                {
+                    new
+                    {
+                        name = "Chupito",
+                        volumeMl = 30,
+                        alcoholPercentage = 40,
+                    },
+                },
+            }
+        );
         Assert.Equal(2, drink["formats"]![0]!.Number("points"));
-        Assert.Equal(Conflict, await ana.PostStatusAsync("/bebidas", new { name = name.ToUpperInvariant(), category = "Shot", formats = new[] { new { name = "x", volumeMl = 30, alcoholPercentage = 40 } } }));
+        Assert.Equal(
+            Conflict,
+            await ana.PostStatusAsync(
+                "/bebidas",
+                new
+                {
+                    name = name.ToUpperInvariant(),
+                    category = "Shot",
+                    formats = new[]
+                    {
+                        new
+                        {
+                            name = "x",
+                            volumeMl = 30,
+                            alcoholPercentage = 40,
+                        },
+                    },
+                }
+            )
+        );
         var (id, format) = (drink.Text("id"), drink["formats"]![0]!.Text("id"));
-        Assert.Equal(Forbidden, await ana.PostStatusAsync($"/bebidas/{id}/formatos", new { name = "Trampa", volumeMl = 30, alcoholPercentage = 40, points = 100 }));
+        Assert.Equal(
+            Forbidden,
+            await ana.PostStatusAsync(
+                $"/bebidas/{id}/formatos",
+                new
+                {
+                    name = "Trampa",
+                    volumeMl = 30,
+                    alcoholPercentage = 40,
+                    points = 100,
+                }
+            )
+        );
         Assert.Equal(Forbidden, await ana.PutStatusAsync($"/bebidas/{id}/archivada", new { archived = true }));
 
         await ana.DrinkAsync(format);
-        await admin.PutAsync($"/bebidas/{id}/formatos/{format}", new { name = "Chupito", volumeMl = 60, alcoholPercentage = 40, points = 50 });
+        await admin.PutAsync(
+            $"/bebidas/{id}/formatos/{format}",
+            new
+            {
+                name = "Chupito",
+                volumeMl = 60,
+                alcoholPercentage = 40,
+                points = 50,
+            }
+        );
         Assert.Equal(2, (await ana.ReadAsync("/perfil")).Number("points")); // Lo de antes vale lo que valía.
         await admin.PutAsync($"/bebidas/{id}/archivada", new { archived = true });
         Assert.DoesNotContain((await ana.ReadAsync("/bebidas")).AsArray(), d => d!.Text("id") == id);
@@ -194,7 +429,15 @@ public class RecordTests(ApiFactory api)
         var ana = await api.PersonAsync();
         var tercio = await ana.Http.FormatAsync();
         Assert.Null((await ana.DrinkAsync(tercio))["limit"]!["level"]);
-        await ana.PutAsync("/perfil", new { alias = "Ana", unitsLimit = 3, limitPeriod = "Night" });
+        await ana.PutAsync(
+            "/perfil",
+            new
+            {
+                alias = "Ana",
+                unitsLimit = 3,
+                limitPeriod = "Night",
+            }
+        );
         Assert.Equal("Near", (await ana.DrinkAsync(tercio))["limit"]!.Text("level")); // 2,6 de 3 UBE.
         Assert.Equal("Over", (await ana.DrinkAsync(tercio))["limit"]!.Text("level"));
         Assert.Equal(BadRequest, await ana.PutStatusAsync("/perfil", new { alias = "", limitPeriod = "Night" }));

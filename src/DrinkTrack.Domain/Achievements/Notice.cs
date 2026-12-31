@@ -2,7 +2,14 @@ using DrinkTrack.Domain.Common;
 
 namespace DrinkTrack.Domain.Achievements;
 
-public enum NoticeKind { Achievement, Mayor, Leader, Streak, EventClosed }
+public enum NoticeKind
+{
+    Achievement,
+    Mayor,
+    Leader,
+    Streak,
+    EventClosed,
+}
 
 /// <summary>Algo que merece contarse en la actividad: un logro, un cambio de alcalde o de líder. Con grupo, solo lo ven sus miembros.</summary>
 public class Notice

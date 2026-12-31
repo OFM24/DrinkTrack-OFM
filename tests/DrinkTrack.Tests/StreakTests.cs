@@ -7,6 +7,7 @@ namespace DrinkTrack.Tests;
 public class StreakTests
 {
     private static readonly LogicalNightDate Saturday = Night(2026, 12, 12);
+
     private static LogicalNightDate Back(int days) => new(Saturday.Value.AddDays(-days));
 
     [Fact]

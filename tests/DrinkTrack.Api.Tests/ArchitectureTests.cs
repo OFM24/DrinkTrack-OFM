@@ -14,7 +14,10 @@ public class ArchitectureTests
     {
         using var assembly = new PEReader(File.OpenRead(typeof(Program).Assembly.Location));
         var metadata = assembly.GetMetadataReader();
-        var used = metadata.TypeReferences.Select(metadata.GetTypeReference).Select(t => (Namespace: metadata.GetString(t.Namespace), Name: metadata.GetString(t.Name))).ToList();
+        var used = metadata
+            .TypeReferences.Select(metadata.GetTypeReference)
+            .Select(t => (Namespace: metadata.GetString(t.Namespace), Name: metadata.GetString(t.Name)))
+            .ToList();
         Assert.Contains(used, t => t.Namespace == "DrinkTrack.Application"); // Si no, no estaría mirando donde debe.
         Assert.Empty(used.Where(t => t.Namespace == "DrinkTrack.Domain.Ports").Select(t => t.Name));
     }

@@ -25,5 +25,23 @@ public class ConsumptionRow
     public Guid? EventId { get; init; }
     public Guid? RoundId { get; init; }
 
-    public ConsumptionFact ToFact() => new(Id, ParticipantId, DrinkId, FormatId, DrinkName, Category, Quantity, Points, VolumeMl * Quantity, StandardUnits, (UnitPrice ?? 0) * Quantity, ConsumedAt, new LogicalNightDate(Night), VenueId, EventId, RoundId);
+    public ConsumptionFact ToFact() =>
+        new(
+            Id,
+            ParticipantId,
+            DrinkId,
+            FormatId,
+            DrinkName,
+            Category,
+            Quantity,
+            Points,
+            VolumeMl * Quantity,
+            StandardUnits,
+            (UnitPrice ?? 0) * Quantity,
+            ConsumedAt,
+            new LogicalNightDate(Night),
+            VenueId,
+            EventId,
+            RoundId
+        );
 }

@@ -6,7 +6,14 @@ namespace DrinkTrack.Application;
 public sealed record FeedView(IReadOnlyList<ConsumptionView> Consumptions, IReadOnlyList<NoticeView> Notices, DateTime? Before);
 
 /// <summary>La actividad: lo que se ha tomado y lo que merece contarse, de lo más reciente a lo más antiguo.</summary>
-public class Feed(IConsumptionRepository consumptions, INoticeRepository notices, IGroupRepository groups, Access access, ConsumptionViews consumptionViews, NoticeViews noticeViews)
+public class Feed(
+    IConsumptionRepository consumptions,
+    INoticeRepository notices,
+    IGroupRepository groups,
+    Access access,
+    ConsumptionViews consumptionViews,
+    NoticeViews noticeViews
+)
 {
     private const int Page = 30;
 
@@ -24,8 +31,10 @@ public class Feed(IConsumptionRepository consumptions, INoticeRepository notices
     /// <summary>De qué grupos se enseñan los avisos privados: del que se mira, del que es el evento o, mirándolo todo, de los suyos.</summary>
     private static IReadOnlyCollection<Guid> Readable(Scope scope, IEnumerable<Guid> mine)
     {
-        if (scope.Group is { } group) return [group.Id];
-        if (scope.Event is { } party) return party.GroupId is { } owner ? [owner] : [];
+        if (scope.Group is { } group)
+            return [group.Id];
+        if (scope.Event is { } party)
+            return party.GroupId is { } owner ? [owner] : [];
         return [.. mine];
     }
 }

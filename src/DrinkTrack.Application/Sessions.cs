@@ -22,12 +22,15 @@ public class Sessions(IAccessSessionRepository sessions, TimeProvider clock)
 
     /// <summary>De quién es, si sigue vigente.</summary>
     public async Task<Me?> FindAsync(string value, CancellationToken ct = default) =>
-        await sessions.FindAsync(Hash(value), ct) is { } session && session.IsValidAt(clock.Now()) ? new(session.ParticipantId, session.IsAdmin) : null;
+        await sessions.FindAsync(Hash(value), ct) is { } session && session.IsValidAt(clock.Now())
+            ? new(session.ParticipantId, session.IsAdmin)
+            : null;
 
     public Task CloseAsync(string value, CancellationToken ct = default) => sessions.RemoveAsync(Hash(value), ct);
 
     /// <summary>Al cerrarse en el SSO: la que diga o, si no dice cuál, todas las de esa persona.</summary>
-    public Task CloseFromSsoAsync(string? ssoSession, CoreUserId? user, CancellationToken ct = default) => sessions.RemoveFromSsoAsync(ssoSession, user, ct);
+    public Task CloseFromSsoAsync(string? ssoSession, CoreUserId? user, CancellationToken ct = default) =>
+        sessions.RemoveFromSsoAsync(ssoSession, user, ct);
 
     private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

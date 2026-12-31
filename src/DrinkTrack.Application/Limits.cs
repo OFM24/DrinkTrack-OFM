@@ -8,7 +8,13 @@ namespace DrinkTrack.Application;
 public sealed record LimitView(decimal Units, decimal Spent, decimal? UnitsLimit, decimal? Budget, LimitPeriod Period, LimitLevel? Level);
 
 /// <summary>Cómo va cada uno con el aviso que se ha puesto.</summary>
-public class Limits(IParticipantRepository participants, IConsumptionRepository consumptions, IRoundRepository rounds, NightCalendar calendar, TimeProvider clock)
+public class Limits(
+    IParticipantRepository participants,
+    IConsumptionRepository consumptions,
+    IRoundRepository rounds,
+    NightCalendar calendar,
+    TimeProvider clock
+)
 {
     public async Task<LimitView> OfAsync(Guid participant, CancellationToken ct = default)
     {

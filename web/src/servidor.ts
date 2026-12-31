@@ -1,9 +1,29 @@
 import { crearApi, type Metodo } from '@ofm24/ui';
 import { QueryClient, infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { BalanceView, DrinkCategory, DrinkView, EventView, FeedView, GroupView, HeadToHeadView, HomeView, NightView, PersonView, ProfileView, RankingRow, RouteView, TimePeriod, VenueDetail, VenueView, WrappedView } from './api.gen';
+import type {
+  BalanceView,
+  DrinkCategory,
+  DrinkView,
+  EventView,
+  FeedView,
+  GroupView,
+  HeadToHeadView,
+  HomeView,
+  NightView,
+  PersonView,
+  ProfileView,
+  RankingRow,
+  RouteView,
+  TimePeriod,
+  VenueDetail,
+  VenueView,
+  WrappedView
+} from './api.gen';
 
 let conSesion = false;
-export const sesionAbierta = (abierta: boolean) => { conSesion = abierta; };
+export const sesionAbierta = (abierta: boolean) => {
+  conSesion = abierta;
+};
 
 const pedir = crearApi({
   cabeceras: () => ({ 'X-Requested-With': 'panel' }),
@@ -39,19 +59,31 @@ export function crearCliente() {
 const FIJAS = new Set(['inicio', 'bebidas', 'locales', 'grupos']);
 
 const parametros = (valores: Record<string, string | number | null | undefined>) => {
-  const p = new URLSearchParams(Object.entries(valores).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [k, String(v)]));
+  const p = new URLSearchParams(
+    Object.entries(valores)
+      .filter(([, v]) => v !== null && v !== undefined && v !== '')
+      .map(([k, v]) => [k, String(v)])
+  );
   return p.size ? '?' + p : '';
 };
-const leer = <T>(...ruta: [string, ...string[]]) => queryOptions({ queryKey: ruta, queryFn: ({ signal }) => api<T>('GET', '/' + ruta.join('/'), undefined, signal) });
+const leer = <T>(...ruta: [string, ...string[]]) =>
+  queryOptions({ queryKey: ruta, queryFn: ({ signal }) => api<T>('GET', '/' + ruta.join('/'), undefined, signal) });
 
 /** De quién se mira: todos, un grupo o un evento. */
-export interface Ambito { grupo?: string | undefined; evento?: string | undefined }
+export interface Ambito {
+  grupo?: string | undefined;
+  evento?: string | undefined;
+}
 
 export const consultas = {
   inicio: leer<HomeView>('inicio'),
   bebidas: leer<DrinkView[]>('bebidas'),
   /** Para gestionarlo: a un administrador también le salen las archivadas. */
-  catalogo: (archivadas: boolean) => queryOptions({ queryKey: ['bebidas', archivadas], queryFn: () => api<DrinkView[]>('GET', '/bebidas' + parametros({ archivadas: archivadas ? 'true' : null })) }),
+  catalogo: (archivadas: boolean) =>
+    queryOptions({
+      queryKey: ['bebidas', archivadas],
+      queryFn: () => api<DrinkView[]>('GET', '/bebidas' + parametros({ archivadas: archivadas ? 'true' : null }))
+    }),
   locales: leer<VenueView[]>('locales'),
   local: (id: string) => leer<VenueDetail>('locales', id),
   grupos: leer<GroupView[]>('grupos'),
@@ -63,12 +95,21 @@ export const consultas = {
   noches: leer<NightView[]>('noches'),
   noche: (fecha: string) => leer<RouteView>('noches', fecha),
   caraACara: (id: string) => leer<HeadToHeadView>('cara-a-cara', id),
-  resumen: (anio: number, mes: number | null) => queryOptions({ queryKey: ['resumen', anio, mes], queryFn: () => api<WrappedView>('GET', '/resumen' + parametros({ anio, mes })) }),
-  balance: (a: Ambito) => queryOptions({ queryKey: ['balance', a], queryFn: () => api<BalanceView>('GET', '/rondas/balance' + parametros({ ...a })) }),
+  resumen: (anio: number, mes: number | null) =>
+    queryOptions({ queryKey: ['resumen', anio, mes], queryFn: () => api<WrappedView>('GET', '/resumen' + parametros({ anio, mes })) }),
+  balance: (a: Ambito) =>
+    queryOptions({ queryKey: ['balance', a], queryFn: () => api<BalanceView>('GET', '/rondas/balance' + parametros({ ...a })) }),
   ranking: (a: Ambito, periodo: TimePeriod, categoria: DrinkCategory | '') =>
-    queryOptions({ queryKey: ['ranking', a, periodo, categoria], queryFn: () => api<RankingRow[]>('GET', '/ranking' + parametros({ ...a, periodo, categoria })) }),
-  actividad: (a: Ambito) => infiniteQueryOptions({
-    queryKey: ['actividad', a], initialPageParam: '', refetchInterval: 20_000,
-    queryFn: ({ pageParam }) => api<FeedView>('GET', '/actividad' + parametros({ ...a, antes: pageParam })), getNextPageParam: (ultima: FeedView) => ultima.before ?? undefined
-  })
+    queryOptions({
+      queryKey: ['ranking', a, periodo, categoria],
+      queryFn: () => api<RankingRow[]>('GET', '/ranking' + parametros({ ...a, periodo, categoria }))
+    }),
+  actividad: (a: Ambito) =>
+    infiniteQueryOptions({
+      queryKey: ['actividad', a],
+      initialPageParam: '',
+      refetchInterval: 20_000,
+      queryFn: ({ pageParam }) => api<FeedView>('GET', '/actividad' + parametros({ ...a, antes: pageParam })),
+      getNextPageParam: (ultima: FeedView) => ultima.before ?? undefined
+    })
 };

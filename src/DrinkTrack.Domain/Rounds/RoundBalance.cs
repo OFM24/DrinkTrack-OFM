@@ -28,5 +28,12 @@ public static class RoundBalanceService
 
     /// <summary>A quien más ha recibido y menos ha puesto; a igualdad, a quien hace más que no invita. Null si nadie debe nada.</summary>
     public static Guid? NextToPay(IReadOnlyCollection<RoundBalance> balances) =>
-        balances.All(b => b.Net == 0) ? null : balances.OrderBy(b => b.Net).ThenBy(b => b.LastInvitedAt ?? DateTime.MinValue).ThenBy(b => b.ParticipantId).First().ParticipantId;
+        balances.All(b => b.Net == 0)
+            ? null
+            : balances
+                .OrderBy(b => b.Net)
+                .ThenBy(b => b.LastInvitedAt ?? DateTime.MinValue)
+                .ThenBy(b => b.ParticipantId)
+                .First()
+                .ParticipantId;
 }

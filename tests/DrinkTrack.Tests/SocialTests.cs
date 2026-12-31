@@ -9,10 +9,20 @@ namespace DrinkTrack.Tests;
 
 public class SocialTests
 {
-    private static (Round Round, IReadOnlyList<Consumption> Consumptions) Invite(Guid[] people, Guid[]? allowed = null, DrinkingEvent? party = null)
+    private static (Round Round, IReadOnlyList<Consumption> Consumptions) Invite(
+        Guid[] people,
+        Guid[]? allowed = null,
+        DrinkingEvent? party = null
+    )
     {
         var beer = Beer();
-        return Round.Invite(Ana, new(beer, beer.Formats[0].Id, people, (allowed ?? people).ToHashSet(), TotalCost: new(12)), new(Now, Bar, party), Calendar, Now);
+        return Round.Invite(
+            Ana,
+            new(beer, beer.Formats[0].Id, people, (allowed ?? people).ToHashSet(), TotalCost: new(12)),
+            new(Now, Bar, party),
+            Calendar,
+            Now
+        );
     }
 
     [Fact]
@@ -69,7 +79,8 @@ public class SocialTests
         Assert.Throws<ForbiddenException>(() => round.Cancel(Luis, consumptions, Now));
         Assert.Throws<DomainException>(() => round.Cancel(Ana, consumptions, Now.AddHours(13)));
         Assert.Throws<DomainException>(() => round.Cancel(Ana, [Consumption()], Now));
-        foreach (var c in consumptions) c.PullEvents();
+        foreach (var c in consumptions)
+            c.PullEvents();
         round.Cancel(Ana, consumptions, Now.AddHours(1));
         Assert.All(consumptions, c => Assert.IsType<ConsumptionDeleted>(Assert.Single(c.PullEvents())));
         Assert.Contains(new RoundCancelled(round.Id, Ana), round.PullEvents());
@@ -88,7 +99,10 @@ public class SocialTests
     {
         RoundFact R(Guid by, int hour, params Guid[] to) => new(Guid.NewGuid(), by, Now.AddHours(hour), to);
         var balance = RoundBalanceService.Balance([R(Ana, 1, Ana, Luis, Eva), R(Ana, 2, Luis, Id(77)), R(Luis, 3, Ana)], [Ana, Luis, Eva]);
-        Assert.Equal([(Ana, 2, 3, 1), (Luis, 1, 1, 2), (Eva, 0, 0, 1)], balance.OrderBy(b => b.ParticipantId).Select(b => (b.ParticipantId, b.Rounds, b.Given, b.Received)));
+        Assert.Equal(
+            [(Ana, 2, 3, 1), (Luis, 1, 1, 2), (Eva, 0, 0, 1)],
+            balance.OrderBy(b => b.ParticipantId).Select(b => (b.ParticipantId, b.Rounds, b.Given, b.Received))
+        );
         Assert.Equal(0, balance.Sum(b => b.Net));
         Assert.Equal(Eva, RoundBalanceService.NextToPay(balance)); // Empata con Luis, pero nunca ha invitado.
         Assert.Null(RoundBalanceService.NextToPay(RoundBalanceService.Balance([], [Ana, Luis])));
@@ -135,7 +149,13 @@ public class SocialTests
     public void Al_cerrar_un_evento_se_resume_y_ya_no_cambia()
     {
         var e = new DrinkingEvent(Ana, null, "Fiestas", Now.AddDays(-1), Now.AddDays(3), Now.AddDays(-1));
-        ConsumptionFact[] facts = [Fact(Ana, Now.AddHours(-1), Bar, 3, party: e.Id), Fact(Luis, Now, Bar, 6, 2, party: e.Id), Fact(Luis, Now, Pub, 4, 1, "Vino", party: e.Id), Fact(Eva, Now, Pub, 90)]; // La de Eva es de fuera.
+        ConsumptionFact[] facts =
+        [
+            Fact(Ana, Now.AddHours(-1), Bar, 3, party: e.Id),
+            Fact(Luis, Now, Bar, 6, 2, party: e.Id),
+            Fact(Luis, Now, Pub, 4, 1, "Vino", party: e.Id),
+            Fact(Eva, Now, Pub, 90),
+        ]; // La de Eva es de fuera.
         Assert.Throws<ForbiddenException>(() => e.Close(Luis, false, facts, Calendar, Now));
         Assert.Throws<DomainException>(() => e.Expire(facts, Calendar, Now));
         e.Close(Luis, true, facts, Calendar, Now);
@@ -150,7 +170,9 @@ public class SocialTests
     public void Un_evento_sin_nada_apuntado_no_tiene_MVP()
     {
         var e = new DrinkingEvent(Ana, null, "Cena", Now, Now.AddHours(2), Now);
-        Assert.Throws<DomainException>(() => new DrinkingEvent(Ana, null, "Cena", Now.AddHours(1), Now.AddHours(2), Now).Close(Ana, false, [], Calendar, Now));
+        Assert.Throws<DomainException>(() =>
+            new DrinkingEvent(Ana, null, "Cena", Now.AddHours(1), Now.AddHours(2), Now).Close(Ana, false, [], Calendar, Now)
+        );
         e.Expire([], Calendar, Now.AddHours(2));
         Assert.Equal((null, 0, null, null), (e.Summary!.MvpId, e.Summary.Drinks, e.Summary.StarDrink, e.Summary.PeakHour));
     }

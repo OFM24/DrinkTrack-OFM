@@ -2,16 +2,23 @@ using DrinkTrack.Domain.Common;
 
 namespace DrinkTrack.Domain.Participants;
 
-public enum LimitPeriod { Night, Week }
+public enum LimitPeriod
+{
+    Night,
+    Week,
+}
 
 /// <summary>Aviso que se pone uno mismo. Nunca impide apuntar.</summary>
 public sealed record PersonalLimits
 {
     public PersonalLimits(decimal? units, decimal? budget, LimitPeriod period)
     {
-        if (units is <= 0 or > 100) throw new DomainException("El aviso de UBE debe estar entre 0 y 100.");
-        if (budget is <= 0 or > 5000) throw new DomainException("El presupuesto debe estar entre 0 y 5000 €.");
-        if (!Enum.IsDefined(period)) throw new DomainException("El periodo del aviso no es válido.");
+        if (units is <= 0 or > 100)
+            throw new DomainException("El aviso de UBE debe estar entre 0 y 100.");
+        if (budget is <= 0 or > 5000)
+            throw new DomainException("El presupuesto debe estar entre 0 y 5000 €.");
+        if (!Enum.IsDefined(period))
+            throw new DomainException("El periodo del aviso no es válido.");
         (Units, Budget, Period) = (units is { } u ? decimal.Round(u, 1) : null, budget is { } b ? decimal.Round(b, 2) : null, period);
     }
 
@@ -20,16 +27,27 @@ public sealed record PersonalLimits
     public LimitPeriod Period { get; }
 }
 
-public enum LimitLevel { Ok, Near, Over }
+public enum LimitLevel
+{
+    Ok,
+    Near,
+    Over,
+}
 
 public static class PersonalLimitsService
 {
     /// <summary>Cerca, desde el 80 %. Null si no se ha puesto ningún aviso.</summary>
     public static LimitLevel? Check(PersonalLimits limits, decimal units, decimal spent)
     {
-        if (limits.Units is null && limits.Budget is null) return null;
+        if (limits.Units is null && limits.Budget is null)
+            return null;
         var used = Math.Max(limits.Units is { } u ? units / u : 0, limits.Budget is { } b ? spent / b : 0);
-        return used switch { >= 1 => LimitLevel.Over, >= .8m => LimitLevel.Near, _ => LimitLevel.Ok };
+        return used switch
+        {
+            >= 1 => LimitLevel.Over,
+            >= .8m => LimitLevel.Near,
+            _ => LimitLevel.Ok,
+        };
     }
 }
 
@@ -66,7 +84,8 @@ public class Participant : AggregateRoot
     public void UpdateStreaks(StreakInfo daily, StreakInfo weekend)
     {
         // Solo si es la mejor que ha tenido: deshacer y volver a apuntar no la anuncia dos veces.
-        if (weekend.Current > WeekendStreak.Best && Milestones.Contains(weekend.Current)) Raise(new StreakMilestoneReached(Id, weekend.Current));
+        if (weekend.Current > WeekendStreak.Best && Milestones.Contains(weekend.Current))
+            Raise(new StreakMilestoneReached(Id, weekend.Current));
         (DailyStreak, WeekendStreak) = (daily, weekend);
     }
 }

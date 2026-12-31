@@ -18,7 +18,12 @@ public static class RankingDomainService
 
     /// <summary>Más puntos; con menos consumiciones; en más jornadas; quien llegó antes. El identificador, solo para que el orden sea siempre el mismo.</summary>
     public static IOrderedEnumerable<Tally> Order(IEnumerable<Tally> tallies) =>
-        tallies.OrderByDescending(t => t.Points).ThenBy(t => t.Drinks).ThenByDescending(t => t.Nights).ThenBy(t => t.LastAt).ThenBy(t => t.ParticipantId);
+        tallies
+            .OrderByDescending(t => t.Points)
+            .ThenBy(t => t.Drinks)
+            .ThenByDescending(t => t.Nights)
+            .ThenBy(t => t.LastAt)
+            .ThenBy(t => t.ParticipantId);
 }
 
 public sealed record RankingLeaderChanged(Guid? GroupId, Guid LeaderId, Guid PreviousId) : IDomainEvent;
@@ -36,7 +41,8 @@ public class RankingLeadership : AggregateRoot
 
     public void Update(Guid leaderId)
     {
-        if (leaderId == LeaderId) return;
+        if (leaderId == LeaderId)
+            return;
         Raise(new RankingLeaderChanged(GroupId, leaderId, LeaderId));
         LeaderId = leaderId;
     }
