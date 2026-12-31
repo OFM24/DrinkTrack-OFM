@@ -6,7 +6,8 @@ import type { ConsumptionView, DrinkView, FeedView, GroupView, HomeView, RecordR
 import { crearCliente, sesionAbierta } from '../src/servidor';
 import { atenderVuelta } from '../src/sesion';
 
-const ANA = { id: 'ana', alias: 'Ana' }, LUIS = { id: 'luis', alias: 'Luis' };
+const ANA = { id: 'ana', alias: 'Ana' };
+const LUIS = { id: 'luis', alias: 'Luis' };
 const limit = { units: 0, spent: 0, unitsLimit: null, budget: null, period: 'Night' as const, level: null };
 const consumicion = (id: string, mas: Partial<ConsumptionView> = {}): ConsumptionView => ({ id, person: LUIS, isMine: false, formatId: 'tercio', drinkName: 'Cerveza', formatName: 'Tercio', category: 'Beer', quantity: 1, points: 3, standardUnits: 1.3, price: null, consumedAt: new Date(Date.now() - 180_000).toISOString(), venueId: 'pepe', venueName: 'Bar Pepe', isVenuePrivate: false, eventName: null, roundId: null, invitedBy: null, reactions: [], ...mas });
 const formato = (id: string, name: string, points: number) => ({ id, name, volumeMl: 330, alcoholPercentage: 5, standardUnits: 1.3, points, guidePrice: 2.8, archived: false });
@@ -24,7 +25,9 @@ beforeEach(() => {
   feed = { consumptions: [consumicion('de-luis')], notices: [], before: null };
   inicio = { quick: [{ formatId: 'tercio', drinkName: 'Cerveza', formatName: 'Tercio', category: 'Beer', points: 3 }, { formatId: 'vaso', drinkName: 'Vermut', formatName: 'Vaso', category: 'Vermouth', points: 2 }], last: { formatId: 'tercio', drinkName: 'Cerveza', formatName: 'Tercio', category: 'Beer', points: 3 }, venue: { id: 'pepe', name: 'Bar Pepe' }, event: null, tonightPoints: 3, tonightDrinks: 1, limit, defaultGroupId: null };
   vi.stubGlobal('fetch', vi.fn(async (url: string, { method, body }: RequestInit) => {
-    const ruta = url.replace('/api', ''), cuerpo = body ? JSON.parse(String(body)) as Record<string, unknown> : {}, metodo = method!;
+    const ruta = url.replace('/api', '');
+    const cuerpo = body ? JSON.parse(String(body)) as Record<string, unknown> : {};
+    const metodo = method!;
     peticiones.push({ metodo, ruta, cuerpo });
     const propia = responder?.(ruta, metodo);
     if (propia) return propia;

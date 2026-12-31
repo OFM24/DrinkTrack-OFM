@@ -15,7 +15,8 @@ export type Entrada = { tipo: 'una'; cuando: string; c: ConsumptionView } | { ti
 
 /** Mezcla consumiciones y avisos por fecha, y junta las de una misma ronda en una sola entrada. */
 export function ordenar(consumiciones: readonly ConsumptionView[], avisos: readonly NoticeView[]): Entrada[] {
-  const rondas = new Map<string, ConsumptionView[]>(), entradas: Entrada[] = [];
+  const rondas = new Map<string, ConsumptionView[]>();
+  const entradas: Entrada[] = [];
   for (const c of consumiciones) {
     if (!c.roundId) { entradas.push({ tipo: 'una', cuando: c.consumedAt, c }); continue; }
     const ya = rondas.get(c.roundId);
@@ -29,21 +30,30 @@ export function ordenar(consumiciones: readonly ConsumptionView[], avisos: reado
 }
 
 export function Actividad({ ambito, vacio }: { ambito: Ambito; vacio?: ReactNode }) {
-  const { data, error, hasNextPage, fetchNextPage, isPending } = useInfiniteQuery(consultas.actividad(ambito)), [dialogo, abrir] = useDialogo();
+  const { data, error, hasNextPage, fetchNextPage, isPending } = useInfiniteQuery(consultas.actividad(ambito));
+  const [dialogo, abrir] = useDialogo();
   if (isPending) return <p className="suave" role="status">Cargando la actividad…</p>;
   if (!data) return <p className="error" role="alert">{mensajeDe(error)}</p>;
   // Un aviso puede venir en dos páginas si cae justo en el corte.
-  const avisos = [...new Map(data.pages.flatMap(p => p.notices).map(n => [n.id, n])).values()], entradas = ordenar(data.pages.flatMap(p => p.consumptions), avisos);
+  const avisos = [...new Map(data.pages.flatMap(p => p.notices).map(n => [n.id, n])).values()];
+  const entradas = ordenar(data.pages.flatMap(p => p.consumptions), avisos);
   if (entradas.length === 0) return <Vacio>{vacio ?? <p>Aún no hay nada apuntado.</p>}</Vacio>;
   const anular = (id: string) => abrir(<Confirmar titulo="Anular la ronda" texto="Se borra lo que se apuntó a cada persona." boton="Anular" enviar={() => api('DELETE', `/rondas/${id}`)} />);
   return <>
-    <ul className="panel lista actividad">{entradas.map(e => e.tipo === 'aviso' ? <Aviso key={e.n.id} n={e.n} /> : e.tipo === 'ronda' ? <Ronda key={e.todas[0]!.roundId} todas={e.todas} anular={anular} /> : <Una key={e.c.id} c={e.c} />)}</ul>
+    <ul className="panel lista actividad">{entradas.map(e => {
+      if (e.tipo === 'aviso') return <Aviso key={e.n.id} n={e.n} />;
+      if (e.tipo === 'ronda') return <Ronda key={e.todas[0]!.roundId} todas={e.todas} anular={anular} />;
+      return <Una key={e.c.id} c={e.c} />;
+    })}</ul>
     {hasNextPage && <div><Boton onClick={() => fetchNextPage()}>Ver más</Boton></div>}
     {dialogo}
   </>;
 }
 
-const Lugar = ({ c }: { c: ConsumptionView }) => <>{c.venueName && <> en {c.isVenuePrivate ? 'una casa' : <Link to={`/locales/${c.venueId}`}>{c.venueName}</Link>}</>}{c.eventName && <span className="suave"> · {c.eventName}</span>}</>;
+function Lugar({ c }: { c: ConsumptionView }) {
+  const sitio = c.isVenuePrivate ? 'una casa' : <Link to={`/locales/${c.venueId}`}>{c.venueName}</Link>;
+  return <>{c.venueName && <> en {sitio}</>}{c.eventName && <span className="suave"> · {c.eventName}</span>}</>;
+}
 
 function Una({ c }: { c: ConsumptionView }) {
   const { corregir } = useApuntador();
@@ -57,19 +67,29 @@ function Una({ c }: { c: ConsumptionView }) {
 }
 
 function Ronda({ todas, anular }: { todas: ConsumptionView[]; anular: (id: string) => void }) {
-  const yo = useYo(), { corregir } = useApuntador(), primera = todas[0]!, mia = todas.find(c => c.isMine), invita = primera.invitedBy;
+  const yo = useYo();
+  const { corregir } = useApuntador();
+  const primera = todas[0]!;
+  const mia = todas.find(c => c.isMine);
+  const invita = primera.invitedBy;
+  const invitoYo = invita?.id === yo.id;
   const otros = todas.filter(c => c.person.id !== invita?.id).map(c => c.isMine ? 'ti' : c.person.alias);
+  const acciones = [
+    mia && { texto: 'Corregir la mía', icono: 'editar' as const, alPulsar: () => corregir(mia) },
+    invitoYo && { texto: 'Anular la ronda', icono: 'borrar' as const, peligro: true, alPulsar: () => anular(primera.roundId!) }
+  ];
   return <li>
     <Dibujo nombre="personas" />
-    <div className="crece"><p><strong>{invita?.id === yo.id ? 'Tú' : invita?.alias ?? 'Alguien'}</strong> <span className="suave pequeno">{hace(primera.consumedAt)}</span></p>
+    <div className="crece"><p><strong>{invitoYo ? 'Tú' : invita?.alias ?? 'Alguien'}</strong> <span className="suave pequeno">{hace(primera.consumedAt)}</span></p>
       <p>Ronda de {todas.length} × {primera.drinkName}, {primera.formatName.toLowerCase()}<Lugar c={primera} />, para {new Intl.ListFormat('es').format(otros)}</p>
       <Pie c={primera} yaLaTengo={!!mia} /></div>
-    {(mia || invita?.id === yo.id) && <Menu etiqueta="Más acciones de la ronda" opciones={[mia && { texto: 'Corregir la mía', icono: 'editar', alPulsar: () => corregir(mia) }, invita?.id === yo.id && { texto: 'Anular la ronda', icono: 'borrar', peligro: true, alPulsar: () => anular(primera.roundId!) }]} />}
+    {(mia || invitoYo) && <Menu etiqueta="Más acciones de la ronda" opciones={acciones} />}
   </li>;
 }
 
 function Pie({ c, yaLaTengo = c.isMine }: { c: ConsumptionView; yaLaTengo?: boolean }) {
-  const cliente = useQueryClient(), { yoTambien } = useApuntador();
+  const cliente = useQueryClient();
+  const { yoTambien } = useApuntador();
   if (esProvisional(c)) return <p className="suave pequeno">Guardando…</p>;
   const pulsar = async (tipo: ReactionType) => {
     const { reacciones, queda } = reaccionar(c.reactions, tipo);
@@ -78,7 +98,8 @@ function Pie({ c, yaLaTengo = c.isMine }: { c: ConsumptionView; yaLaTengo?: bool
   };
   return <div className="pie">
     {(Object.keys(REACCIONES) as ReactionType[]).map(tipo => {
-      const [dibujo, nombre] = REACCIONES[tipo], r = c.reactions.find(x => x.type === tipo);
+      const [dibujo, nombre] = REACCIONES[tipo];
+      const r = c.reactions.find(x => x.type === tipo);
       return <button key={tipo} type="button" className={clases('reaccion', r?.mine && 'elegido')} aria-pressed={!!r?.mine} aria-label={`${nombre}${r ? `, ${r.count}` : ''}`} onClick={() => void pulsar(tipo)}><span aria-hidden="true">{dibujo}</span>{r && <span>{r.count}</span>}</button>;
     })}
     {!yaLaTengo && <Boton className="tambien" onClick={() => { void yoTambien(c); }}>¡Yo también! +1</Boton>}
@@ -86,7 +107,10 @@ function Pie({ c, yaLaTengo = c.isMine }: { c: ConsumptionView; yaLaTengo?: bool
 }
 
 function Aviso({ n }: { n: NoticeView }) {
-  const yo = useYo(), quien = n.person ? n.person.id === yo.id ? 'Tú' : n.person.alias : 'Nadie', tu = n.person?.id === yo.id, antes = n.previous && <span className="suave"> Antes, {n.previous.id === yo.id ? 'tú' : n.previous.alias}.</span>;
+  const yo = useYo();
+  const tu = n.person?.id === yo.id;
+  const quien = tu ? 'Tú' : n.person?.alias ?? 'Nadie';
+  const antes = n.previous && <span className="suave"> Antes, {n.previous.id === yo.id ? 'tú' : n.previous.alias}.</span>;
   const textos: Record<NoticeView['kind'], ReactNode> = {
     Achievement: <><strong>{quien}</strong> {tu ? 'has' : 'ha'} conseguido el logro <strong>{n.achievementName}</strong>{n.eventName && ` en ${n.eventName}`}.</>,
     Mayor: <><strong>{quien}</strong> {tu ? 'eres' : 'es'} alcalde de <strong>{n.venueName ?? 'un local'}</strong>.{antes}</>,
@@ -94,5 +118,6 @@ function Aviso({ n }: { n: NoticeView }) {
     Streak: <><strong>{quien}</strong>: {plural(n.count ?? 0, 'fin de semana seguido', 'fines de semana seguidos')} saliendo.</>,
     EventClosed: <>Ha terminado {n.eventId ? <Link to={`/eventos/${n.eventId}`}>{n.eventName}</Link> : 'un evento'}{n.person && <>. MVP: <strong>{tu ? 'tú' : quien}</strong></>}.</>
   };
-  return <li className="noticia">{n.kind === 'Mayor' ? <Dibujo nombre="corona" /> : n.kind === 'EventClosed' ? <Dibujo nombre="calendario" /> : <Icono nombre="trofeo" />}<p className="crece"><Fragment>{textos[n.kind]}</Fragment> <span className="suave pequeno">{hace(n.at)}</span></p></li>;
+  const iconos: Partial<Record<NoticeView['kind'], ReactNode>> = { Mayor: <Dibujo nombre="corona" />, EventClosed: <Dibujo nombre="calendario" /> };
+  return <li className="noticia">{iconos[n.kind] ?? <Icono nombre="trofeo" />}<p className="crece"><Fragment>{textos[n.kind]}</Fragment> <span className="suave pequeno">{hace(n.at)}</span></p></li>;
 }

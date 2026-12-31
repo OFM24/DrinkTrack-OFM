@@ -10,8 +10,12 @@ import { Aviso, Titulo } from './comunes';
 const ENLACES = [['/cara-a-cara', 'Cara a cara', 'Compárate con otra persona', <Dibujo nombre="personas" />], ['/resumen', 'Resumen del mes y del año', 'Litros, gasto, bebida reina y mejor compañía', <Icono nombre="historial" />], ['/bebidas', 'Catálogo de bebidas', 'Añade las que falten', <Dibujo nombre="cerveza" />]] as const;
 
 export function Perfil({ alCambiar }: { alCambiar: (alias: string) => void }) {
-  const { data: p } = useSuspenseQuery(consultas.perfil), { data: inicio } = useQuery(consultas.inicio), [dialogo, abrir] = useDialogo(), salir = useOutletContext<() => Promise<void>>();
-  const { daily, weekend } = p.streaks, conseguidos = p.achievements.filter(a => a.unlockedAt).length;
+  const { data: p } = useSuspenseQuery(consultas.perfil);
+  const { data: inicio } = useQuery(consultas.inicio);
+  const [dialogo, abrir] = useDialogo();
+  const salir = useOutletContext<() => Promise<void>>();
+  const { daily, weekend } = p.streaks;
+  const conseguidos = p.achievements.filter(a => a.unlockedAt).length;
   return <>
     <Titulo extra={<Boton onClick={() => abrir(<Ajustes datos={p.data} alCambiar={alCambiar} />)}><Icono nombre="editar" />Ajustes</Boton>}>{p.data.alias}</Titulo>
     <Cifras datos={[['Puntos', p.points], ['Consumiciones', p.drinks], ['Noches', p.nights]]} />

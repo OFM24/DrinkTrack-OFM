@@ -2,7 +2,7 @@ import { Boton, Icono, Lista, clases, numero } from '@ofm24/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import type { LimitView, RankingRow } from '../api.gen';
+import type { LimitLevel, LimitView, RankingRow } from '../api.gen';
 import { Dibujo } from '../iconos';
 import { consultas } from '../servidor';
 import { euros, plural, puntos } from '../textos';
@@ -22,14 +22,18 @@ export function Opciones<T extends string>({ nombre, opciones, valor, alCambiar 
   return <div className="chips deslizable" role="group" aria-label={nombre}>{(Object.keys(opciones) as T[]).map(o => <Boton key={o} className={clases('chip', valor === o && 'elegido')} aria-pressed={valor === o} onClick={() => alCambiar(o)}>{opciones[o]}</Boton>)}</div>;
 }
 
+const distancia = (f: RankingRow) => f.gap === 0 ? 'empata con quien va delante' : `a ${puntos(f.gap)} del ${f.position - 1}.º`;
+
 export const Posiciones = ({ filas }: { filas: readonly RankingRow[] }) => <ol className="panel lista posiciones">{filas.map(f => <li key={f.person.id} className={clases(f.isMe && 'yo')}>
   <span className="puesto">{f.position === 1 ? <><Dibujo nombre="corona" /><span className="oculto">1</span></> : f.position}</span>
-  <div className="crece"><strong>{f.person.alias}{f.isMe && ' (tú)'}</strong><p className="suave pequeno">{plural(f.drinks, 'consumición', 'consumiciones')}{f.favoriteDrink && ` · ${f.favoriteDrink}`}{f.position > 1 && ` · ${f.gap === 0 ? 'empata con quien va delante' : `a ${puntos(f.gap)} del ${f.position - 1}.º`}`}</p></div>
+  <div className="crece"><strong>{f.person.alias}{f.isMe && ' (tú)'}</strong><p className="suave pequeno">{plural(f.drinks, 'consumición', 'consumiciones')}{f.favoriteDrink && ` · ${f.favoriteDrink}`}{f.position > 1 && ` · ${distancia(f)}`}</p></div>
   <span className="total">{numero(f.points)}</span></li>)}</ol>;
+
+const CERCANIA: Record<LimitLevel, string> = { Ok: '', Near: ': te estás acercando', Over: ': has pasado tu aviso' };
 
 /** El aviso que se pone cada uno. Discreto, y sin él no sale nada. */
 export function Aviso({ limite: l }: { limite: LimitView }) {
   if (!l.level) return null;
   const partes = [l.unitsLimit !== null && `${numero(l.units)} de ${numero(l.unitsLimit)} UBE`, l.budget !== null && `${euros(l.spent)} de ${euros(l.budget)}`].filter(Boolean);
-  return <div className={clases('limite', l.level !== 'Ok' && 'cerca')}>{l.level !== 'Ok' && <Icono nombre="alerta" />}<span>{partes.join(' · ')} {l.period === 'Week' ? 'esta semana' : 'esta noche'}{l.level === 'Over' ? ': has pasado tu aviso' : l.level === 'Near' ? ': te estás acercando' : ''}</span></div>;
+  return <div className={clases('limite', l.level !== 'Ok' && 'cerca')}>{l.level !== 'Ok' && <Icono nombre="alerta" />}<span>{partes.join(' · ')} {l.period === 'Week' ? 'esta semana' : 'esta noche'}{CERCANIA[l.level]}</span></div>;
 }

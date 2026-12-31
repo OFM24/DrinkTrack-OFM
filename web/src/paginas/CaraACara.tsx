@@ -1,7 +1,7 @@
 import { Lista, Vacio, clases, numero } from '@ofm24/ui';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import type { SideView } from '../api.gen';
+import type { HeadToHeadView, SideView } from '../api.gen';
 import { consultas } from '../servidor';
 import { useYo } from '../sesion';
 import { CATEGORIAS, plural } from '../textos';
@@ -9,8 +9,18 @@ import { Titulo } from './comunes';
 
 const MARCAS: readonly (readonly [string, (l: SideView) => number])[] = [['Puntos', l => l.points], ['Consumiciones', l => l.drinks], ['Noches', l => l.nights], ['Rondas pagadas al otro', l => l.roundsPaidToOther], ['Eventos ganados', l => l.eventsWon]];
 
+function coincidencias({ sharedNights, sharedVenues }: HeadToHeadView) {
+  if (sharedNights === 0) return 'Aún no habéis coincidido.';
+  const donde = sharedVenues.length ? `, en ${new Intl.ListFormat('es').format(sharedVenues)}` : '';
+  return `Habéis coincidido ${plural(sharedNights, 'noche')}${donde}.`;
+}
+
 export function CaraACara() {
-  const { id = '' } = useParams(), { data: personas } = useSuspenseQuery(consultas.personas), { data: c } = useQuery({ ...consultas.caraACara(id), enabled: !!id }), yo = useYo(), navegar = useNavigate();
+  const { id = '' } = useParams();
+  const { data: personas } = useSuspenseQuery(consultas.personas);
+  const { data: c } = useQuery({ ...consultas.caraACara(id), enabled: !!id });
+  const yo = useYo();
+  const navegar = useNavigate();
   const otras = personas.filter(p => p.id !== yo.id);
   if (otras.length === 0) return <><Titulo volver="/perfil">Cara a cara</Titulo><Vacio><p>Aún no hay nadie más con quien compararte.</p></Vacio></>;
   return <>
@@ -22,7 +32,7 @@ export function CaraACara() {
         <tr><td>{c.me.favoriteDrink ?? '–'}</td><th scope="row">Bebida favorita</th><td>{c.other.favoriteDrink ?? '–'}</td></tr>
         <tr><td>{c.me.topCategory ? CATEGORIAS[c.me.topCategory] : '–'}</td><th scope="row">Lo suyo es</th><td>{c.other.topCategory ? CATEGORIAS[c.other.topCategory] : '–'}</td></tr>
       </tbody></table>
-      <p>{c.sharedNights === 0 ? 'Aún no habéis coincidido.' : `Habéis coincidido ${plural(c.sharedNights, 'noche')}${c.sharedVenues.length ? `, en ${new Intl.ListFormat('es').format(c.sharedVenues)}` : ''}.`}</p>
+      <p>{coincidencias(c)}</p>
     </>}
   </>;
 }

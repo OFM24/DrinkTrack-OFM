@@ -11,7 +11,9 @@ import { plural } from '../textos';
 import { Aviso, ElegirGrupo } from './comunes';
 
 export function Inicio() {
-  const { data: h } = useSuspenseQuery(consultas.inicio), { apuntar, abrirHoja } = useApuntador(), [grupo, setGrupo] = useState(h.defaultGroupId ?? '');
+  const { data: h } = useSuspenseQuery(consultas.inicio);
+  const { apuntar, abrirHoja } = useApuntador();
+  const [grupo, setGrupo] = useState(h.defaultGroupId ?? '');
   // La última ya tiene su botón grande.
   const rapidas = h.quick.filter(q => q.formatId !== h.last?.formatId).slice(0, 4);
   return <>

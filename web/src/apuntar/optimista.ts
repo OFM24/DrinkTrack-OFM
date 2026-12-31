@@ -32,7 +32,8 @@ export async function adelantar(cliente: QueryClient, nueva: ConsumptionView) {
 }
 
 export function reaccionar(actuales: readonly ReactionView[], tipo: ReactionType): { reacciones: ReactionView[]; queda: ReactionType | null } {
-  const mia = actuales.find(r => r.mine)?.type, queda = mia === tipo ? null : tipo;
+  const mia = actuales.find(r => r.mine)?.type;
+  const queda = mia === tipo ? null : tipo;
   const sinMia = actuales.map(r => r.mine ? { ...r, count: r.count - 1, mine: false } : r).filter(r => r.count > 0);
   if (queda === null) return { reacciones: sinMia, queda };
   return { queda, reacciones: sinMia.some(r => r.type === queda) ? sinMia.map(r => r.type === queda ? { ...r, count: r.count + 1, mine: true } : r) : [...sinMia, { type: queda, count: 1, mine: true }] };

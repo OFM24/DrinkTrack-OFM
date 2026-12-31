@@ -11,7 +11,8 @@ import { Pestanas, Posiciones, Titulo } from './comunes';
 import { Balance } from './Grupos';
 
 export function Eventos() {
-  const { data: eventos } = useSuspenseQuery(consultas.eventos), [dialogo, abrir] = useDialogo();
+  const { data: eventos } = useSuspenseQuery(consultas.eventos);
+  const [dialogo, abrir] = useDialogo();
   return <>
     <Pestanas />
     <Titulo extra={<Boton variante="principal" onClick={() => abrir(<Editar />)}><Icono nombre="mas" />Crear evento</Boton>}>Eventos</Titulo>
@@ -22,7 +23,11 @@ export function Eventos() {
 }
 
 export function Evento() {
-  const { id = '' } = useParams(), { data: e } = useSuspenseQuery(consultas.evento(id)), { data: filas } = useQuery(consultas.ranking({ evento: id }, 'AllTime', '')), [dialogo, abrir] = useDialogo(), s = e.summary;
+  const { id = '' } = useParams();
+  const { data: e } = useSuspenseQuery(consultas.evento(id));
+  const { data: filas } = useQuery(consultas.ranking({ evento: id }, 'AllTime', ''));
+  const [dialogo, abrir] = useDialogo();
+  const s = e.summary;
   const hacer = (accion: string, dicho: string) => async () => { await api('POST', `/eventos/${id}/${accion}`); avisar(dicho); };
   return <>
     <Titulo volver="/eventos">{e.name}</Titulo>
@@ -44,7 +49,9 @@ export function Evento() {
 }
 
 function Editar({ evento: e }: { evento?: EventView }) {
-  const { data: grupos = [] } = useQuery(consultas.grupos), { data: inicio } = useQuery(consultas.inicio), navegar = useNavigate();
+  const { data: grupos = [] } = useQuery(consultas.grupos);
+  const { data: inicio } = useQuery(consultas.inicio);
+  const navegar = useNavigate();
   const guardar = async (datos: FormData) => {
     const cuerpo: EventData = { name: texto(datos, 'nombre'), startsAt: deCampo(texto(datos, 'inicio')), endsAt: deCampo(texto(datos, 'fin')), groupId: e ? e.groupId : texto(datos, 'grupo') || null };
     const guardado = await api<EventView>(e ? 'PUT' : 'POST', e ? `/eventos/${e.id}` : '/eventos', cuerpo);

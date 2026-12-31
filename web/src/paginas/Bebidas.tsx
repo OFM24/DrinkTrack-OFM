@@ -9,17 +9,28 @@ import { CATEGORIAS, contiene, escrito, euros, leerNumero, obligatorio, puntos, 
 import { Titulo } from './comunes';
 
 export function Bebidas() {
-  const yo = useYo(), { data: bebidas } = useSuspenseQuery(consultas.catalogo(yo.isAdmin)), [buscado, setBuscado] = useState(''), [dialogo, abrir] = useDialogo();
+  const yo = useYo();
+  const { data: bebidas } = useSuspenseQuery(consultas.catalogo(yo.isAdmin));
+  const [buscado, setBuscado] = useState('');
+  const [dialogo, abrir] = useDialogo();
   const archivar = (ruta: string, archived: boolean) => async () => { await api('PUT', ruta, { archived }); avisar(archived ? 'Archivada: lo ya apuntado se conserva.' : 'Recuperada.'); };
-  const menuFormato = (b: DrinkView, f: FormatView) => <Menu etiqueta={`Más acciones de ${b.name}, ${f.name}`} opciones={[{ texto: 'Editar', icono: 'editar', alPulsar: () => abrir(<Formato bebida={b} formato={f} />) }, { texto: f.archived ? 'Recuperar' : 'Archivar', icono: 'archivar', alPulsar: archivar(`/bebidas/${b.id}/formatos/${f.id}/archivado`, !f.archived) }]} />;
+  const deFormato = (b: DrinkView, f: FormatView) => [
+    { texto: 'Editar', icono: 'editar' as const, alPulsar: () => abrir(<Formato bebida={b} formato={f} />) },
+    { texto: f.archived ? 'Recuperar' : 'Archivar', icono: 'archivar' as const, alPulsar: archivar(`/bebidas/${b.id}/formatos/${f.id}/archivado`, !f.archived) }
+  ];
+  const deBebida = (b: DrinkView) => [
+    { texto: 'Añadir un formato', icono: 'mas' as const, alPulsar: () => abrir(<Formato bebida={b} />) },
+    yo.isAdmin && { texto: 'Cambiar nombre o tipo', icono: 'editar' as const, alPulsar: () => abrir(<Renombrar bebida={b} />) },
+    yo.isAdmin && { texto: b.archived ? 'Recuperar' : 'Archivar', icono: 'archivar' as const, alPulsar: archivar(`/bebidas/${b.id}/archivada`, !b.archived) }
+  ];
   return <>
     <Titulo volver="/perfil" extra={<Boton variante="principal" onClick={() => abrir(<Nueva />)}><Icono nombre="mas" />Añadir bebida</Boton>}>Bebidas</Titulo>
     <p className="suave">Los puntos salen del alcohol: unos dos por UBE.{yo.isAdmin ? ' Como administrador puedes cambiarlos; lo ya apuntado no varía.' : ''}</p>
     <input type="search" aria-label="Buscar bebida" placeholder="Buscar bebida" value={buscado} onChange={e => setBuscado(e.target.value)} />
     <ul className="panel lista">{bebidas.filter(b => contiene(b.name, buscado)).map(b => <li key={b.id} className="bloque">
       <div className="fila"><IconoBebida categoria={b.category} /><strong className="crece corto">{b.name}</strong>{b.archived && <Etiqueta>Archivada</Etiqueta>}
-        <Menu etiqueta={`Más acciones de ${b.name}`} opciones={[{ texto: 'Añadir un formato', icono: 'mas', alPulsar: () => abrir(<Formato bebida={b} />) }, yo.isAdmin && { texto: 'Cambiar nombre o tipo', icono: 'editar', alPulsar: () => abrir(<Renombrar bebida={b} />) }, yo.isAdmin && { texto: b.archived ? 'Recuperar' : 'Archivar', icono: 'archivar', alPulsar: archivar(`/bebidas/${b.id}/archivada`, !b.archived) }]} /></div>
-      <ul className="formatos-lista">{b.formats.map(f => <li key={f.id}><span className="crece">{f.name}{f.archived && ' (archivado)'}<span className="suave pequeno bloque-linea">{f.volumeMl} ml · {numero(f.alcoholPercentage)} % · {numero(f.standardUnits, 2)} UBE{f.guidePrice !== null && ` · unos ${euros(f.guidePrice)}`}</span></span><strong>{puntos(f.points)}</strong>{yo.isAdmin && menuFormato(b, f)}</li>)}</ul></li>)}</ul>
+        <Menu etiqueta={`Más acciones de ${b.name}`} opciones={deBebida(b)} /></div>
+      <ul className="formatos-lista">{b.formats.map(f => <li key={f.id}><span className="crece">{f.name}{f.archived && ' (archivado)'}<span className="suave pequeno bloque-linea">{f.volumeMl} ml · {numero(f.alcoholPercentage)} % · {numero(f.standardUnits, 2)} UBE{f.guidePrice !== null && ` · unos ${euros(f.guidePrice)}`}</span></span><strong>{puntos(f.points)}</strong>{yo.isAdmin && <Menu etiqueta={`Más acciones de ${b.name}, ${f.name}`} opciones={deFormato(b, f)} />}</li>)}</ul></li>)}</ul>
     {dialogo}
   </>;
 }

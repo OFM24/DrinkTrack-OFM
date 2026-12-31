@@ -8,7 +8,11 @@ const c = (id: string, consumedAt: string, roundId: string | null = null) => ({ 
 
 test('la actividad mezcla por fecha y junta cada ronda', () => {
   const entradas = ordenar([c('a', '2026-12-12T22:00:00Z'), c('b', '2026-12-12T21:00:00Z', 'r'), c('d', '2026-12-12T21:00:00Z', 'r'), c('e', '2026-12-12T20:00:00Z')], [{ id: 'n', at: '2026-12-12T21:30:00Z' } as NoticeView]);
-  expect(entradas.map(e => e.tipo === 'una' ? e.c.id : e.tipo === 'ronda' ? e.todas.map(x => x.id).join('+') : e.n.id)).toEqual(['a', 'n', 'b+d', 'e']);
+  const resumen = entradas.map(e => {
+    if (e.tipo === 'una') return e.c.id;
+    return e.tipo === 'ronda' ? e.todas.map(x => x.id).join('+') : e.n.id;
+  });
+  expect(resumen).toEqual(['a', 'n', 'b+d', 'e']);
 });
 
 test('una reacción por persona: otra la cambia y la misma la quita', () => {

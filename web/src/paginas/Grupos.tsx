@@ -12,7 +12,8 @@ import { plural, texto } from '../textos';
 import { Pestanas, Posiciones, Titulo } from './comunes';
 
 export function Grupos() {
-  const { data: grupos } = useSuspenseQuery(consultas.grupos), [dialogo, abrir] = useDialogo();
+  const { data: grupos } = useSuspenseQuery(consultas.grupos);
+  const [dialogo, abrir] = useDialogo();
   return <>
     <Pestanas />
     <Titulo>Grupos</Titulo>
@@ -31,21 +32,41 @@ const compartir = async (g: GroupView) => {
 };
 
 export function Grupo() {
-  const { id = '' } = useParams(), { data: g } = useSuspenseQuery(consultas.grupo(id)), { data: filas } = useQuery(consultas.ranking({ grupo: id }, 'Month', '')), [dialogo, abrir] = useDialogo(), { abrirHoja } = useApuntador(), yo = useYo(), navegar = useNavigate();
+  const { id = '' } = useParams();
+  const { data: g } = useSuspenseQuery(consultas.grupo(id));
+  const { data: filas } = useQuery(consultas.ranking({ grupo: id }, 'Month', ''));
+  const [dialogo, abrir] = useDialogo();
+  const { abrirHoja } = useApuntador();
+  const yo = useYo();
+  const navegar = useNavigate();
   const salir = async () => { await api('DELETE', `/grupos/${id}/miembros/${yo.id}`); await navegar('/grupos'); };
-  const cambiar = (m: MemberView) => [
-    { texto: m.role === 'Admin' ? 'Quitar administrador' : 'Hacer administrador', alPulsar: () => api('PUT', `/grupos/${id}/miembros/${m.person.id}`, { role: m.role === 'Admin' ? 'Member' : 'Admin' }) },
-    !m.isMe && { texto: 'Sacar del grupo', icono: 'borrar' as const, peligro: true, alPulsar: () => abrir(<Confirmar titulo="Sacar del grupo" texto={`${m.person.alias} dejará de ver el grupo. Lo que apuntó se conserva.`} boton="Sacar" enviar={() => api('DELETE', `/grupos/${id}/miembros/${m.person.id}`)} />) }];
-  const sola = g.members.length === 1;
+  const cambiarCodigo = async () => {
+    await api('POST', `/grupos/${id}/codigo`);
+    avisar('El código anterior ya no vale.');
+  };
+  const sacar = (m: MemberView) => abrir(<Confirmar titulo="Sacar del grupo" texto={`${m.person.alias} dejará de ver el grupo. Lo que apuntó se conserva.`} boton="Sacar" enviar={() => api('DELETE', `/grupos/${id}/miembros/${m.person.id}`)} />);
+  const cambiarRol = (m: MemberView) => api('PUT', `/grupos/${id}/miembros/${m.person.id}`, { role: m.role === 'Admin' ? 'Member' : 'Admin' });
+  const deMiembro = (m: MemberView) => [
+    { texto: m.role === 'Admin' ? 'Quitar administrador' : 'Hacer administrador', alPulsar: () => cambiarRol(m) },
+    !m.isMe && { texto: 'Sacar del grupo', icono: 'borrar' as const, peligro: true, alPulsar: () => sacar(m) }
+  ];
+  // Quien se va el último se lleva el grupo.
+  const despedida = g.members.length === 1
+    ? { titulo: 'Borrar el grupo', boton: 'Borrar', texto: 'Eres la última persona: se borra con sus eventos y sus resúmenes. Lo que apuntaste se conserva.' }
+    : { titulo: 'Salir del grupo', boton: 'Salir', texto: 'Dejarás de ver su ranking y su actividad. Para volver necesitarás el código.' };
+  const delGrupo = [
+    g.isAdmin && { texto: 'Editar', icono: 'editar' as const, alPulsar: () => abrir(<Editar grupo={g} />) },
+    g.isAdmin && { texto: 'Cambiar el código', icono: 'sincronizar' as const, alPulsar: cambiarCodigo },
+    { texto: despedida.titulo, icono: 'salir' as const, peligro: true, alPulsar: () => abrir(<Confirmar {...despedida} enviar={salir} />) }
+  ];
   return <>
-    <Titulo volver="/grupos" extra={<Menu etiqueta="Más acciones del grupo" opciones={[g.isAdmin && { texto: 'Editar', icono: 'editar', alPulsar: () => abrir(<Editar grupo={g} />) }, g.isAdmin && { texto: 'Cambiar el código', icono: 'sincronizar', alPulsar: async () => { await api('POST', `/grupos/${id}/codigo`); avisar('El código anterior ya no vale.'); } },
-      { texto: sola ? 'Borrar el grupo' : 'Salir del grupo', icono: 'salir', peligro: true, alPulsar: () => abrir(<Confirmar titulo={sola ? 'Borrar el grupo' : 'Salir del grupo'} texto={sola ? 'Eres la última persona: se borra con sus eventos y sus resúmenes. Lo que apuntaste se conserva.' : 'Dejarás de ver su ranking y su actividad. Para volver necesitarás el código.'} boton={sola ? 'Borrar' : 'Salir'} enviar={salir} />) }]} />}>{g.name}</Titulo>
+    <Titulo volver="/grupos" extra={<Menu etiqueta="Más acciones del grupo" opciones={delGrupo} />}>{g.name}</Titulo>
     {g.description && <p>{g.description}</p>}
     <div className="panel relleno fila"><div className="crece"><p className="suave pequeno">Código para entrar</p><p className="codigo">{g.inviteCode.slice(0, 4)} {g.inviteCode.slice(4)}</p></div><Boton onClick={() => compartir(g)}><Icono nombre="fuera" />Invitar</Boton></div>
     <Balance ambito={{ grupo: id }} extra={<Boton onClick={() => abrirHoja('ronda')}><Dibujo nombre="personas" />Invitar a una ronda</Boton>} />
     <h2>Este mes</h2>{filas?.length ? <Posiciones filas={filas} /> : <p className="suave">Nadie ha apuntado nada este mes.</p>}
     <h2>Miembros</h2>
-    <ul className="panel lista">{g.members.map(m => <li key={m.person.id} className="fila"><span className="crece corto">{m.person.alias}{m.isMe && ' (tú)'}</span>{m.role === 'Admin' && <Etiqueta>Administra</Etiqueta>}{!m.isMe && <Link to={`/cara-a-cara/${m.person.id}`}>Cara a cara</Link>}{g.isAdmin && <Menu etiqueta={`Más acciones de ${m.person.alias}`} opciones={cambiar(m)} />}</li>)}</ul>
+    <ul className="panel lista">{g.members.map(m => <li key={m.person.id} className="fila"><span className="crece corto">{m.person.alias}{m.isMe && ' (tú)'}</span>{m.role === 'Admin' && <Etiqueta>Administra</Etiqueta>}{!m.isMe && <Link to={`/cara-a-cara/${m.person.id}`}>Cara a cara</Link>}{g.isAdmin && <Menu etiqueta={`Más acciones de ${m.person.alias}`} opciones={deMiembro(m)} />}</li>)}</ul>
     <h2>Actividad</h2><Actividad ambito={{ grupo: id }} />
     {dialogo}
   </>;
@@ -53,7 +74,8 @@ export function Grupo() {
 
 /** Quién ha puesto y quién debe. Sin rondas no sale nada, salvo la invitación a hacer la primera. */
 export function Balance({ ambito, extra }: { ambito: Ambito; extra?: React.ReactNode }) {
-  const { data: b } = useQuery(consultas.balance(ambito)), yo = useYo();
+  const { data: b } = useQuery(consultas.balance(ambito));
+  const yo = useYo();
   if (!b || (b.people.every(p => p.rounds === 0) && !extra)) return null;
   const conRondas = b.people.filter(p => p.given || p.received);
   return <>
@@ -76,7 +98,10 @@ function Editar({ grupo: g }: { grupo?: GroupView }) {
 
 function Entrar() {
   const navegar = useNavigate();
-  return <Dialogo titulo="Entrar con un código" boton="Entrar" enviar={async datos => { const g = await api<GroupView>('POST', '/grupos/entrar', { code: texto(datos, 'codigo') }); void navegar(`/grupos/${g.id}`); }}>
+  return <Dialogo titulo="Entrar con un código" boton="Entrar" enviar={async datos => {
+    const g = await api<GroupView>('POST', '/grupos/entrar', { code: texto(datos, 'codigo') });
+    void navegar(`/grupos/${g.id}`);
+  }}>
     <Campo texto="Código"><input name="codigo" required autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} /></Campo>
   </Dialogo>;
 }

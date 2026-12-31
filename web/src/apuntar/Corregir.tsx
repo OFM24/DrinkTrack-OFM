@@ -7,7 +7,8 @@ import { ElegirLocal } from './ElegirLocal';
 import type { Lugar } from './optimista';
 
 export function Corregir({ consumicion: c }: { consumicion: ConsumptionView }) {
-  const [lugar, setLugar] = useState<Lugar | null>(c.venueId ? { id: c.venueId, name: c.venueName ?? 'Local' } : null), cerrar = useCerrar();
+  const [lugar, setLugar] = useState<Lugar | null>(c.venueId ? { id: c.venueId, name: c.venueName ?? 'Local' } : null);
+  const cerrar = useCerrar();
   const antes = paraCampo(new Date(c.consumedAt));
   const guardar = async (datos: FormData) => {
     const cuando = texto(datos, 'cuando');

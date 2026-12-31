@@ -35,7 +35,8 @@ class Frontera extends Component<{ alReintentar: () => void; children: ReactNode
 }
 
 function Marco({ alSalir }: { alSalir: () => void }) {
-  const { pathname } = useLocation(), { reset } = useQueryErrorResetBoundary();
+  const { pathname } = useLocation();
+  const { reset } = useQueryErrorResetBoundary();
   useLayoutEffect(() => { scrollTo(0, 0); }, [pathname]);
   const salir = async () => { await api('DELETE', '/sesion'); alSalir(); };
   return <Apuntador>

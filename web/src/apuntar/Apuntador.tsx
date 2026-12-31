@@ -1,7 +1,7 @@
 import { Boton, Icono, avisar, mensajeDe, useDialogo, ErrorApi } from '@ofm24/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AchievementView, ConsumptionData, ConsumptionView, HomeView, RecordResult, RoundData, RoundResult } from '../api.gen';
+import type { AchievementView, ConsumptionData, ConsumptionView, HomeView, LimitView, RecordResult, RoundData, RoundResult } from '../api.gen';
 import { Confirmar } from '../dialogos';
 import { api, consultas } from '../servidor';
 import { useYo } from '../sesion';
@@ -25,9 +25,14 @@ export const useApuntador = () => useContext(Contexto)!;
 
 interface Hecho { texto: string; detalle?: string | undefined; deshacer: () => Promise<unknown>; corregir?: ConsumptionView }
 const DURA = 9000;
+const AVISOS: Partial<Record<NonNullable<LimitView['level']>, string>> = { Over: 'Has pasado el aviso que te pusiste.', Near: 'Estás cerca del aviso que te pusiste.' };
 
 export function Apuntador({ children }: { children: ReactNode }) {
-  const cliente = useQueryClient(), yo = useYo(), [dialogo, abrir] = useDialogo(), [hecho, setHecho] = useState<Hecho | null>(null), enviando = useRef(new Set<string>());
+  const cliente = useQueryClient();
+  const yo = useYo();
+  const [dialogo, abrir] = useDialogo();
+  const [hecho, setHecho] = useState<Hecho | null>(null);
+  const enviando = useRef(new Set<string>());
   useEffect(() => {
     if (!hecho) return;
     const reloj = setTimeout(() => setHecho(null), DURA);
@@ -38,7 +43,7 @@ export function Apuntador({ children }: { children: ReactNode }) {
     const logros = (lista: readonly AchievementView[]) => lista.length ? `Logro: ${lista.map(l => l.name).join(', ')}` : undefined;
     const contar = ({ consumption: c, unlocked, limit }: RecordResult) => setHecho({
       texto: `${c.quantity > 1 ? c.quantity + ' × ' : ''}${c.drinkName}${c.venueName ? ` en ${c.venueName}` : ''}: +${puntos(c.points)}`,
-      detalle: [limit.level === 'Over' ? 'Has pasado el aviso que te pusiste.' : limit.level === 'Near' ? 'Estás cerca del aviso que te pusiste.' : '', logros(unlocked)].filter(Boolean).join(' ') || undefined,
+      detalle: [limit.level && AVISOS[limit.level], logros(unlocked)].filter(Boolean).join(' ') || undefined,
       deshacer: () => api('DELETE', `/consumiciones/${c.id}`), corregir: c
     });
 
@@ -69,11 +74,15 @@ export function Apuntador({ children }: { children: ReactNode }) {
     return {
       apuntar: (b, { cantidad = 1, lugar, precio = null, cuando, sinEvento = false } = {}) => {
         const sitio = lugar === undefined ? inicio()?.venue ?? null : lugar;
-        return enviar(provisional(yo, b, cantidad, sitio, sinEvento || cuando ? null : inicio()?.event?.name ?? null, cuando),
-          confirmed => api('POST', '/consumiciones', { formatId: b.formatId, quantity: cantidad, at: cuando ?? null, venueId: sitio?.id ?? null, price: precio, withoutEvent: sinEvento, confirmed } satisfies ConsumptionData));
+        const evento = sinEvento || cuando ? null : inicio()?.event?.name ?? null;
+        const datos = { formatId: b.formatId, quantity: cantidad, at: cuando ?? null, venueId: sitio?.id ?? null, price: precio, withoutEvent: sinEvento };
+        return enviar(provisional(yo, b, cantidad, sitio, evento, cuando), confirmed => api('POST', '/consumiciones', { ...datos, confirmed } satisfies ConsumptionData));
       },
-      yoTambien: de => enviar(provisional(yo, { ...de, points: de.points / de.quantity }, 1, de.venueId ? { id: de.venueId, name: de.venueName ?? '' } : null, inicio()?.event?.name ?? null),
-        confirmed => api('POST', `/consumiciones/${de.id}/yo-tambien`, { confirmed })),
+      yoTambien: de => {
+        const una = { ...de, points: de.points / de.quantity };
+        const sitio = de.venueId ? { id: de.venueId, name: de.venueName ?? '' } : null;
+        return enviar(provisional(yo, una, 1, sitio, inicio()?.event?.name ?? null), confirmed => api('POST', `/consumiciones/${de.id}/yo-tambien`, { confirmed }));
+      },
       invitar: (b, datos) => invitar(b, datos),
       abrirHoja: modo => abrir(<Hoja modo={modo} />),
       corregir: c => abrir(<Corregir consumicion={c} />)
