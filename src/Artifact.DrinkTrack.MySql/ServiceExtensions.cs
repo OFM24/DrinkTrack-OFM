@@ -18,19 +18,36 @@ public static class ServiceExtensions
     public static IServiceCollection AddDrinkTrackMySql(this IServiceCollection services, IConfiguration configuration)
     {
         var connection = configuration.GetConnectionString(ConnectionName);
-        if (string.IsNullOrWhiteSpace(connection)) throw new InvalidOperationException($"Falta la cadena de conexión 'ConnectionStrings:{ConnectionName}'.");
+        if (string.IsNullOrWhiteSpace(connection))
+            throw new InvalidOperationException($"Falta la cadena de conexión 'ConnectionStrings:{ConnectionName}'.");
 
         // Versión fija en lugar de AutoDetect: así el arranque no depende de que la BD responda.
         var version = new MySqlServerVersion(configuration["DrinkTrack:MySqlVersion"] ?? "8.4.0");
-        services.AddDbContext<DrinkTrackDbContext>(o => o.UseMySql(connection, version, m => m.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+        services.AddDbContext<DrinkTrackDbContext>(o =>
+            o.UseMySql(connection, version, m => m.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
+        );
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddScoped<IParticipantRepository, ParticipantRepository>().AddScoped<IAccessSessionRepository, AccessSessionRepository>().AddScoped<IGroupRepository, GroupRepository>()
-            .AddScoped<IDrinkRepository, DrinkRepository>().AddScoped<IVenueRepository, VenueRepository>().AddScoped<IEventRepository, EventRepository>().AddScoped<IConsumptionRepository, ConsumptionRepository>()
-            .AddScoped<IRoundRepository, RoundRepository>().AddScoped<IAchievementRepository, AchievementRepository>().AddScoped<ILeadershipRepository, LeadershipRepository>();
+        services.AddScoped<IParticipantRepository, ParticipantRepository>();
+        services.AddScoped<IAccessSessionRepository, AccessSessionRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IDrinkRepository, DrinkRepository>();
+        services.AddScoped<IVenueRepository, VenueRepository>();
+        services.AddScoped<IMayoraltyRepository, MayoraltyRepository>();
+        services.AddScoped<IEventRepository, EventRepository>();
+        services.AddScoped<IConsumptionRepository, ConsumptionRepository>();
+        services.AddScoped<IRoundRepository, RoundRepository>();
+        services.AddScoped<IAchievementRepository, AchievementRepository>();
+        services.AddScoped<INoticeRepository, NoticeRepository>();
+        services.AddScoped<ILeadershipRepository, LeadershipRepository>();
         services.AddSingleton(new DataBaseInitializer(connection));
 
         // El driver no atiende a la cancelación mientras negocia la conexión: el límite va en la cadena.
-        var health = new MySqlConnectionStringBuilder(connection) { ConnectionTimeout = 3, DefaultCommandTimeout = 3, MaximumPoolSize = 2 }.ConnectionString;
+        var health = new MySqlConnectionStringBuilder(connection)
+        {
+            ConnectionTimeout = 3,
+            DefaultCommandTimeout = 3,
+            MaximumPoolSize = 2,
+        }.ConnectionString;
         services.AddHealthChecks().AddAsyncCheck("mysql", ct => CheckAsync(health, ct));
         return services;
     }

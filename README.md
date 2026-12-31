@@ -137,6 +137,15 @@ dotnet test tests/DrinkTrack.Api.Tests  # API completa; usa Docker para MySQL 8.
 
 Para usar otro servidor MySQL, define `DRINKTRACK_TEST_MYSQL` con una cadena de conexión sin base de datos.
 
+## Formato
+
+La CI lo comprueba. Para aplicarlo:
+
+```bash
+dotnet tool restore && dotnet csharpier format src tests
+cd web && npm run formato
+```
+
 ## Licencias
 
 Tipografías Archivo, Nunito, JetBrains Mono y Space Grotesk (OFL) e iconos Lucide (ISC).

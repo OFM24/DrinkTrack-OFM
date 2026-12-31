@@ -44,7 +44,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             await _container.StartAsync();
             server = _container.GetConnectionString();
         }
-        Connection = new MySqlConnectionStringBuilder(server) { Database = "drinktrack_test_" + Guid.NewGuid().ToString("N") }.ConnectionString;
+        Connection = new MySqlConnectionStringBuilder(server)
+        {
+            Database = "drinktrack_test_" + Guid.NewGuid().ToString("N"),
+        }.ConnectionString;
     }
 
     /// <summary>Otra instancia con la misma base de datos y ajustes distintos.</summary>
@@ -53,27 +56,40 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        foreach (var (key, value) in new Dictionary<string, string>
-        {
-            ["ConnectionStrings:DrinkTrack"] = Connection, ["DrinkTrack:MasterKey"] = Convert.ToBase64String(new byte[32]),
-            ["DrinkTrack:Sso:Authority"] = FakeSso.Url, ["DrinkTrack:Sso:ClientId"] = "drinktrack", ["DrinkTrack:Sso:ClientSecret"] = "secreto-sso", ["DrinkTrack:Maintenance"] = "false"
-        }.Concat(_settings)) builder.UseSetting(key, value);
+        foreach (
+            var (key, value) in new Dictionary<string, string>
+            {
+                ["ConnectionStrings:DrinkTrack"] = Connection,
+                ["DrinkTrack:MasterKey"] = Convert.ToBase64String(new byte[32]),
+                ["DrinkTrack:Sso:Authority"] = FakeSso.Url,
+                ["DrinkTrack:Sso:ClientId"] = "drinktrack",
+                ["DrinkTrack:Sso:ClientSecret"] = "secreto-sso",
+                ["DrinkTrack:Maintenance"] = "false",
+            }.Concat(_settings)
+        )
+            builder.UseSetting(key, value);
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<TimeProvider>(Clock);
             s.PostConfigure<OpenIdConnectOptions>("Sso", o =>
             {
                 o.Backchannel = new HttpClient(Sso);
-                o.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(FakeSso.Url + ".well-known/openid-configuration", new OpenIdConnectConfigurationRetriever(), o.Backchannel);
+                o.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
+                    FakeSso.Url + ".well-known/openid-configuration",
+                    new OpenIdConnectConfigurationRetriever(),
+                    o.Backchannel
+                );
             });
         });
     }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await using (var scope = Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<DrinkTrackDbContext>().Database.EnsureDeletedAsync();
+        await using (var scope = Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<DrinkTrackDbContext>().Database.EnsureDeletedAsync();
         await base.DisposeAsync();
-        if (_container is not null) await _container.DisposeAsync();
+        if (_container is not null)
+            await _container.DisposeAsync();
     }
 
     public HttpClient Anonymous()
@@ -89,7 +105,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var go = await http.GetAsync("/api/sso/entrar");
         Assert.Equal(HttpStatusCode.Redirect, go.StatusCode);
         var q = HttpUtility.ParseQueryString(go.Headers.Location!.Query);
-        Assert.Equal(("code", "drinktrack", "S256", "openid profile roles"), (q["response_type"], q["client_id"], q["code_challenge_method"], q["scope"]));
+        Assert.Equal(
+            ("code", "drinktrack", "S256", "openid profile roles"),
+            (q["response_type"], q["client_id"], q["code_challenge_method"], q["scope"])
+        );
         (Sso.Person, Sso.Nonce, Sso.Challenge) = ((user, name, roles, session), q["nonce"], q["code_challenge"]);
         return (await http.GetAsync($"/api/sso/vuelta?code=codigo&state={Uri.EscapeDataString(q["state"]!)}")).Headers.Location!.ToString();
     }
@@ -130,15 +149,21 @@ public static class HttpExtensions
     }
 
     public static Task<JsonNode> ReadAsync(this HttpClient http, string path) => http.GetAsync("/api" + path).JsonAsync();
-    public static Task<JsonNode> SendAsync(this HttpClient http, string path, object? body = null) => http.PostAsJsonAsync("/api" + path, body ?? new { }).JsonAsync();
+
+    public static Task<JsonNode> SendAsync(this HttpClient http, string path, object? body = null) =>
+        http.PostAsJsonAsync("/api" + path, body ?? new { }).JsonAsync();
 
     public static async Task<HttpStatusCode> StatusAsync(this Task<HttpResponseMessage> request) => (await request).StatusCode;
 
     /// <summary>El identificador de un formato del catálogo.</summary>
     public static async Task<string> FormatAsync(this HttpClient http, string drink = "Cerveza", string format = "Tercio o mediana") =>
-        (await http.ReadAsync("/bebidas")).AsArray().Single(d => d!.Text("name") == drink)!["formats"]!.AsArray().Single(f => f!.Text("name") == format)!.Text("id");
+        (await http.ReadAsync("/bebidas")).AsArray().Single(d => d!.Text("name") == drink)!["formats"]!
+            .AsArray()
+            .Single(f => f!.Text("name") == format)!
+            .Text("id");
 
     public static string Text(this JsonNode node, string property) => node[property]!.GetValue<string>();
+
     public static decimal Number(this JsonNode node, string property) => node[property]!.GetValue<decimal>();
 }
 
@@ -146,20 +171,40 @@ public static class HttpExtensions
 public sealed record Person(HttpClient Http, string Id)
 {
     public Task<JsonNode> ReadAsync(string path) => Http.ReadAsync(path);
+
     public Task<JsonNode> SendAsync(string path, object? body = null) => Http.SendAsync(path, body);
+
     public Task<JsonNode> PutAsync(string path, object body) => Http.PutAsJsonAsync("/api" + path, body).JsonAsync();
-    public Task<HttpStatusCode> PostStatusAsync(string path, object? body = null) => Http.PostAsJsonAsync("/api" + path, body ?? new { }).StatusAsync();
+
+    public Task<HttpStatusCode> PostStatusAsync(string path, object? body = null) =>
+        Http.PostAsJsonAsync("/api" + path, body ?? new { }).StatusAsync();
+
     public Task<HttpStatusCode> PutStatusAsync(string path, object body) => Http.PutAsJsonAsync("/api" + path, body).StatusAsync();
+
     public Task<HttpStatusCode> DeleteAsync(string path) => Http.DeleteAsync("/api" + path).StatusAsync();
+
     public Task<HttpStatusCode> GetStatusAsync(string path) => Http.GetAsync("/api" + path).StatusAsync();
 
     public async Task<string> VenueAsync(string name, string type = "Bar") => (await SendAsync("/locales", new { name, type })).Text("id");
-    public Task<JsonNode> DrinkAsync(string format, string? venue = null, DateTime? at = null, int quantity = 1) => SendAsync("/consumiciones", new { formatId = format, venueId = venue, at, quantity, confirmed = true });
+
+    public Task<JsonNode> DrinkAsync(string format, string? venue = null, DateTime? at = null, int quantity = 1) =>
+        SendAsync(
+            "/consumiciones",
+            new
+            {
+                formatId = format,
+                venueId = venue,
+                at,
+                quantity,
+                confirmed = true,
+            }
+        );
 }
 
 /// <summary>El reloj de verdad, que se puede adelantar.</summary>
 public sealed class Clock : TimeProvider
 {
     public TimeSpan Ahead { get; set; }
+
     public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
 }

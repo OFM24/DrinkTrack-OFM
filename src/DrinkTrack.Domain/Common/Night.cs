@@ -4,19 +4,34 @@ namespace DrinkTrack.Domain.Common;
 public readonly record struct LogicalNightDate(DateOnly Value)
 {
     /// <summary>El viernes de su fin de semana, si es noche de viernes, sábado o domingo.</summary>
-    public DateOnly? Weekend => Value.DayOfWeek switch { DayOfWeek.Friday => Value, DayOfWeek.Saturday => Value.AddDays(-1), DayOfWeek.Sunday => Value.AddDays(-2), _ => null };
+    public DateOnly? Weekend =>
+        Value.DayOfWeek switch
+        {
+            DayOfWeek.Friday => Value,
+            DayOfWeek.Saturday => Value.AddDays(-1),
+            DayOfWeek.Sunday => Value.AddDays(-2),
+            _ => null,
+        };
 
     public override string ToString() => Value.ToString("yyyy-MM-dd");
 }
 
-public enum TimePeriod { Tonight, Week, Month, Year, AllTime }
+public enum TimePeriod
+{
+    Tonight,
+    Week,
+    Month,
+    Year,
+    AllTime,
+}
 
 /// <summary>Jornadas entre dos fechas, ambas incluidas. Sin inicio: desde siempre.</summary>
 public sealed record NightRange
 {
     public NightRange(DateOnly? from, DateOnly to)
     {
-        if (from > to) throw new DomainException("La fecha de fin no puede ser anterior a la de inicio.");
+        if (from > to)
+            throw new DomainException("La fecha de fin no puede ser anterior a la de inicio.");
         (From, To) = (from, to);
     }
 
@@ -34,7 +49,8 @@ public sealed class NightCalendar
 
     public NightCalendar(int cutoffHour = 6, string zone = DefaultZone)
     {
-        if (cutoffHour is < 0 or > 12) throw new DomainException("La jornada debe cortar entre las 0 y las 12.");
+        if (cutoffHour is < 0 or > 12)
+            throw new DomainException("La jornada debe cortar entre las 0 y las 12.");
         (CutoffHour, _zone) = (cutoffHour, TimeZoneInfo.FindSystemTimeZoneById(zone));
     }
 
@@ -52,14 +68,17 @@ public sealed class NightCalendar
     public NightRange RangeOf(TimePeriod period, DateTime nowUtc)
     {
         var tonight = NightOf(nowUtc).Value;
-        return new(period switch
-        {
-            TimePeriod.Tonight => tonight,
-            TimePeriod.Week => tonight.AddDays(-(((int)tonight.DayOfWeek + 6) % 7)), // Desde el lunes.
-            TimePeriod.Month => new DateOnly(tonight.Year, tonight.Month, 1),
-            TimePeriod.Year => new DateOnly(tonight.Year, 1, 1),
-            TimePeriod.AllTime => null,
-            _ => throw new DomainException("El periodo no es válido.")
-        }, tonight);
+        return new(
+            period switch
+            {
+                TimePeriod.Tonight => tonight,
+                TimePeriod.Week => tonight.AddDays(-(((int)tonight.DayOfWeek + 6) % 7)), // Desde el lunes.
+                TimePeriod.Month => new DateOnly(tonight.Year, tonight.Month, 1),
+                TimePeriod.Year => new DateOnly(tonight.Year, 1, 1),
+                TimePeriod.AllTime => null,
+                _ => throw new DomainException("El periodo no es válido."),
+            },
+            tonight
+        );
     }
 }

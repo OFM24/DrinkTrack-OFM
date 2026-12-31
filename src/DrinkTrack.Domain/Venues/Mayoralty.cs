@@ -23,6 +23,7 @@ public class Mayoralty : AggregateRoot
     public DateTime? Until { get; private set; }
 
     public void Update(int points) => Points = points;
+
     public void End(DateTime nowUtc) => Until = nowUtc.ToSecond() is var end && end < Since ? Since : end;
 }
 

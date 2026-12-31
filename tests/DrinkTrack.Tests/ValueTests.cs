@@ -22,7 +22,8 @@ public class ValueTests
     [InlineData(200, 5, 2)]
     [InlineData(330, 5, 3)]
     [InlineData(5000, 40, 10)] // Nadie sube en el ranking inventándose un barril.
-    public void Los_puntos_salen_del_alcohol(int ml, double percentage, int points) => Assert.Equal(points, Points.Suggested(AlcoholMetricsService.Of(new(ml), new((decimal)percentage))).Value);
+    public void Los_puntos_salen_del_alcohol(int ml, double percentage, int points) =>
+        Assert.Equal(points, Points.Suggested(AlcoholMetricsService.Of(new(ml), new((decimal)percentage))).Value);
 
     [Fact]
     public void Ningun_valor_puede_existir_mal()

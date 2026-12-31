@@ -3,7 +3,7 @@ using DrinkTrack.Domain.Events;
 using DrinkTrack.Domain.Groups;
 using DrinkTrack.Domain.Participants;
 using DrinkTrack.Domain.Ports;
-using DrinkTrack.Domain.Venues;
+using DrinkTrack.Domain.Rounds;
 
 namespace DrinkTrack.Application;
 
@@ -25,11 +25,22 @@ public class Access(IGroupRepository groups, IEventRepository events)
     public async Task<DrinkingEvent> EventAsync(Me me, Guid id, CancellationToken ct = default)
     {
         var e = await events.FindAsync(id, ct) ?? throw new NotFoundException("El evento no existe.");
-        return e.GroupId is not { } group || await groups.FindAsync(group, ct) is { } g && g.Has(me.Id) ? e : throw new NotFoundException("El evento no existe.");
+        return e.GroupId is not { } group || await groups.FindAsync(group, ct) is { } g && g.Has(me.Id)
+            ? e
+            : throw new NotFoundException("El evento no existe.");
     }
 
     public async Task<Scope> ScopeAsync(Me me, Guid? group, Guid? @event, CancellationToken ct = default) =>
         new(group is { } g ? await GroupAsync(me, g, ct) : null, @event is { } e ? await EventAsync(me, e, ct) : null);
+
+    /// <param name="current">El evento en marcha para quien invita, lo haya elegido o no.</param>
+    public async Task<IReadOnlySet<Guid>> GuestsAsync(Me me, Scope scope, DrinkingEvent? current, CancellationToken ct = default) =>
+        RoundGuestsService.Of(
+            scope.Group,
+            scope.Event,
+            current,
+            scope is { Group: null, Event: null } ? await groups.OfAsync(me.Id, ct) : []
+        );
 }
 
 internal static class SharedExtensions
@@ -39,19 +50,29 @@ internal static class SharedExtensions
     public static async Task<Participant> GetAsync(this IParticipantRepository participants, Guid id, CancellationToken ct) =>
         await participants.FindAsync(id, ct) ?? throw new NotFoundException("Tu perfil no existe. Vuelve a entrar.");
 
-    public static async Task<Venue?> UsableAsync(this IVenueRepository venues, Guid? id, CancellationToken ct)
-    {
-        if (id is not { } venue) return null;
-        var found = await venues.FindAsync(venue, ct) ?? throw new NotFoundException("El local no existe.");
-        return found.ArchivedAt is null ? found : throw new DomainException($"«{found.Name}» ya no está en la lista de locales.");
-    }
-
     public static string Alias(this IReadOnlyDictionary<Guid, string> aliases, Guid id) => aliases.GetValueOrDefault(id, "Alguien");
+
+    /// <summary>Un turno del que no hace falta devolver nada.</summary>
+    public static Task InTurnAsync(this IUnitOfWork unit, Func<Task> work, CancellationToken ct) =>
+        unit.InTurnAsync(
+            async () =>
+            {
+                await work();
+                return true;
+            },
+            ct
+        );
 
     /// <summary>Con los nombres repetidos la base de datos responde un conflicto genérico: aquí se dice cuál es.</summary>
     public static async Task SaveUniqueAsync(this IUnitOfWork unit, string duplicated, CancellationToken ct)
     {
-        try { await unit.SaveAsync(ct); }
-        catch (ConflictException ex) { throw new ConflictException(duplicated, ex); }
+        try
+        {
+            await unit.SaveAsync(ct);
+        }
+        catch (ConflictException ex)
+        {
+            throw new ConflictException(duplicated, ex);
+        }
     }
 }

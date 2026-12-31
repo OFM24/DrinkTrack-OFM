@@ -10,10 +10,27 @@ public static class ServiceExtensions
     public static IServiceCollection AddDrinkTrackApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<Access>().AddScoped<Profiles>().AddScoped<DrinkCatalog>().AddScoped<VenueDirectory>().AddScoped<Rankings>().AddScoped<Groups>().AddScoped<Events>()
-            .AddScoped<ConsumptionViews>().AddScoped<ConsumptionLog>().AddScoped<Feed>().AddScoped<Insights>().AddScoped<MayorKeeper>().AddScoped<Maintenance>();
-        return services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>()
-            .AddScoped<IDomainEventHandler, UpdateStreaks>().AddScoped<IDomainEventHandler, UpdateMayors>().AddScoped<IDomainEventHandler, UpdateLeaders>()
-            .AddScoped<IDomainEventHandler, GrantAchievements>().AddScoped<IDomainEventHandler, PublishNotices>().AddScoped<IDomainEventHandler, LogDomainEvents>();
+        services
+            .AddScoped<Sessions>()
+            .AddScoped<Profiles>()
+            .AddScoped<Home>()
+            .AddScoped<Feed>()
+            .AddScoped<Insights>()
+            .AddScoped<Rankings>();
+        services.AddScoped<ConsumptionLog>().AddScoped<Rounds>().AddScoped<Groups>().AddScoped<Events>();
+        services.AddScoped<DrinkCatalog>().AddScoped<VenueDirectory>().AddScoped<Maintenance>();
+        services.AddScoped<Access>().AddScoped<OccasionFinder>().AddScoped<Limits>().AddScoped<MayorKeeper>();
+        services.AddScoped<ConsumptionViews>().AddScoped<EventViews>().AddScoped<NoticeViews>();
+
+        services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+        services.AddScoped<IDomainEventHandler, UpdateStreaks>();
+        services.AddScoped<IDomainEventHandler, UpdateMayors>();
+        services.AddScoped<IDomainEventHandler, UpdateLeaders>();
+        services.AddScoped<IDomainEventHandler, GrantAchievements>();
+        services.AddScoped<IDomainEventHandler, PublishNotices>();
+        services.AddScoped<IDomainEventHandler, LogDomainEvents>();
+        // El mismo que usan los casos de uso, para que vean lo que ha recibido.
+        services.AddScoped<UnlockedAchievements>().AddScoped<IDomainEventHandler>(s => s.GetRequiredService<UnlockedAchievements>());
+        return services;
     }
 }

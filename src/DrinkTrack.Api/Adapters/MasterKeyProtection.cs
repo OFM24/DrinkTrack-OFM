@@ -7,7 +7,8 @@ namespace DrinkTrack.Api.Adapters;
 /// <summary>AES-256-GCM: nonce aleatorio, etiqueta y texto cifrado, en ese orden.</summary>
 internal static class Sealed
 {
-    private const int Nonce = 12, Tag = 16;
+    private const int Nonce = 12,
+        Tag = 16;
 
     public static byte[] Close(byte[] key, byte[] plain, byte[]? context = null)
     {
@@ -20,7 +21,8 @@ internal static class Sealed
 
     public static byte[] Open(byte[] key, byte[] data, byte[]? context = null)
     {
-        if (data.Length < Nonce + Tag) throw new CryptographicException("Dato cifrado incompleto.");
+        if (data.Length < Nonce + Tag)
+            throw new CryptographicException("Dato cifrado incompleto.");
         var plain = new byte[data.Length - Nonce - Tag];
         using var aes = new AesGcm(key, Tag);
         aes.Decrypt(data.AsSpan(0, Nonce), data.AsSpan(Nonce + Tag), data.AsSpan(Nonce, Tag), plain, context);
@@ -32,7 +34,9 @@ internal static class Sealed
     {
         var bytes = new byte[33];
         if (!Convert.TryFromBase64String(masterKey, bytes, out var length) || length != 32)
-            throw new InvalidOperationException("DrinkTrack:MasterKey debe ser 32 bytes en base64. Genera una con: openssl rand -base64 32");
+            throw new InvalidOperationException(
+                "DrinkTrack:MasterKey debe ser 32 bytes en base64. Genera una con: openssl rand -base64 32"
+            );
         return HKDF.DeriveKey(HashAlgorithmName.SHA256, bytes[..32], 32, info: Encoding.UTF8.GetBytes(purpose));
     }
 }
@@ -45,7 +49,10 @@ public class BrowserStateProtection(byte[] key) : IDataProtectionProvider, IData
 {
     public static BrowserStateProtection From(string masterKey) => new(Sealed.Derive(masterKey, "drinktrack-navegador-v1"));
 
-    public IDataProtector CreateProtector(string purpose) => new BrowserStateProtection(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(purpose)));
+    public IDataProtector CreateProtector(string purpose) =>
+        new BrowserStateProtection(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(purpose)));
+
     public byte[] Protect(byte[] plaintext) => Sealed.Close(key, plaintext);
+
     public byte[] Unprotect(byte[] protectedData) => Sealed.Open(key, protectedData);
 }

@@ -18,12 +18,15 @@ public class UnitOfWork(DrinkTrackDbContext db, IDomainEventDispatcher dispatche
                 // Antes de guardar: una entidad borrada deja de seguirse y se perderían sus eventos.
                 var events = db.ChangeTracker.Entries<AggregateRoot>().SelectMany(e => e.Entity.PullEvents()).ToList();
                 await db.SaveChangesAsync(ct);
-                if (events.Count == 0) break;
+                if (events.Count == 0)
+                    break;
                 await dispatcher.DispatchAsync(events, ct); // Sus cambios, y sus propios eventos, en la siguiente vuelta.
             }
-            if (transaction is not null) await transaction.CommitAsync(ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry or MySqlErrorCode.LockDeadlock })
+        catch (DbUpdateException ex)
+            when (ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry or MySqlErrorCode.LockDeadlock })
         {
             db.ChangeTracker.Clear(); // Lo que no se pudo guardar no debe volver a intentarse con el siguiente cambio.
             throw new ConflictException("Ya existe, o se acaba de crear a la vez. Recarga y vuelve a intentarlo.", ex);

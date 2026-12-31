@@ -55,14 +55,31 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
             Column(e, x => x.Alias, "alias");
             Column(e, x => x.DefaultGroupId, "default_group_id");
             Column(e, x => x.CreatedAt, "created_at");
-            e.ComplexProperty(x => x.Limits, l =>
-            {
-                l.Property(x => x.Units).HasColumnName("units_limit").HasColumnType("decimal(4,1)");
-                l.Property(x => x.Budget).HasColumnName("budget").HasColumnType("decimal(8,2)");
-                l.Property(x => x.Period).HasColumnName("limit_period");
-            });
-            e.ComplexProperty(x => x.DailyStreak, s => { s.Property(x => x.Current).HasColumnName("daily_streak"); s.Property(x => x.Best).HasColumnName("best_daily_streak"); });
-            e.ComplexProperty(x => x.WeekendStreak, s => { s.Property(x => x.Current).HasColumnName("weekend_streak"); s.Property(x => x.Best).HasColumnName("best_weekend_streak"); });
+            e.ComplexProperty(
+                x => x.Limits,
+                l =>
+                {
+                    l.Property(x => x.Units).HasColumnName("units_limit").HasColumnType("decimal(4,1)");
+                    l.Property(x => x.Budget).HasColumnName("budget").HasColumnType("decimal(8,2)");
+                    l.Property(x => x.Period).HasColumnName("limit_period");
+                }
+            );
+            e.ComplexProperty(
+                x => x.DailyStreak,
+                s =>
+                {
+                    s.Property(x => x.Current).HasColumnName("daily_streak");
+                    s.Property(x => x.Best).HasColumnName("best_daily_streak");
+                }
+            );
+            e.ComplexProperty(
+                x => x.WeekendStreak,
+                s =>
+                {
+                    s.Property(x => x.Current).HasColumnName("weekend_streak");
+                    s.Property(x => x.Best).HasColumnName("best_weekend_streak");
+                }
+            );
         });
         model.Entity<AccessSession>(e =>
         {
@@ -120,11 +137,14 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
             Column(e, x => x.Locality, "locality");
             Column(e, x => x.CreatedBy, "created_by");
             Column(e, x => x.ArchivedAt, "archived_at");
-            e.OwnsOne(x => x.Coordinates, g =>
-            {
-                g.Property(x => x.Latitude).HasColumnName("latitude").HasColumnType("decimal(8,5)");
-                g.Property(x => x.Longitude).HasColumnName("longitude").HasColumnType("decimal(8,5)");
-            });
+            e.OwnsOne(
+                x => x.Coordinates,
+                g =>
+                {
+                    g.Property(x => x.Latitude).HasColumnName("latitude").HasColumnType("decimal(8,5)");
+                    g.Property(x => x.Longitude).HasColumnName("longitude").HasColumnType("decimal(8,5)");
+                }
+            );
         });
         model.Entity<Mayoralty>(e =>
         {
@@ -144,7 +164,12 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
             Column(e, x => x.StartsAt, "starts_at");
             Column(e, x => x.EndsAt, "ends_at");
             Column(e, x => x.ClosedAt, "closed_at");
-            Column(e, x => x.Summary, "summary").HasColumnType("json").HasConversion(s => JsonSerializer.Serialize(s, JsonSerializerOptions.Default), t => JsonSerializer.Deserialize<EventSummary>(t, JsonSerializerOptions.Default));
+            Column(e, x => x.Summary, "summary")
+                .HasColumnType("json")
+                .HasConversion(
+                    s => JsonSerializer.Serialize(s, JsonSerializerOptions.Default),
+                    t => JsonSerializer.Deserialize<EventSummary>(t, JsonSerializerOptions.Default)
+                );
             Children(e, x => x.Participants, "_participants", "event_id");
         });
         model.Entity<EventParticipant>(e =>
@@ -268,11 +293,18 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
         });
     }
 
-    private static PropertyBuilder<TProperty> Column<T, TProperty>(EntityTypeBuilder<T> e, Expression<Func<T, TProperty>> property, string name) where T : class => e.Property(property).HasColumnName(name);
+    private static PropertyBuilder<TProperty> Column<T, TProperty>(
+        EntityTypeBuilder<T> e,
+        Expression<Func<T, TProperty>> property,
+        string name
+    )
+        where T : class => e.Property(property).HasColumnName(name);
 
-    private static void Root<T>(EntityTypeBuilder<T> e, string table) where T : AggregateRoot => Child(e, x => x.Id, table);
+    private static void Root<T>(EntityTypeBuilder<T> e, string table)
+        where T : AggregateRoot => Child(e, x => x.Id, table);
 
-    private static void Child<T>(EntityTypeBuilder<T> e, Expression<Func<T, Guid>> id, string table) where T : class
+    private static void Child<T>(EntityTypeBuilder<T> e, Expression<Func<T, Guid>> id, string table)
+        where T : class
     {
         e.ToTable(table);
         // El dominio asigna el identificador: así EF distingue una entidad nueva de una ya guardada.
@@ -280,7 +312,14 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
     }
 
     /// <summary>Entidades internas de un agregado: se cargan siempre con él y desaparecen con él.</summary>
-    private static void Children<T, TChild>(EntityTypeBuilder<T> e, Expression<Func<T, IEnumerable<TChild>?>> navigation, string field, string foreignKey) where T : class where TChild : class
+    private static void Children<T, TChild>(
+        EntityTypeBuilder<T> e,
+        Expression<Func<T, IEnumerable<TChild>?>> navigation,
+        string field,
+        string foreignKey
+    )
+        where T : class
+        where TChild : class
     {
         e.HasMany(navigation).WithOne().HasForeignKey(foreignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
         var name = ((MemberExpression)navigation.Body).Member.Name;
@@ -288,10 +327,16 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
     }
 
     private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
     private sealed class CoreUserIdConverter() : ValueConverter<CoreUserId, Guid>(v => v.Value, v => new CoreUserId(v));
+
     private sealed class PointsConverter() : ValueConverter<Points, int>(v => v.Value, v => new Points(v));
+
     private sealed class VolumeConverter() : ValueConverter<VolumeMl, int>(v => v.Value, v => new VolumeMl(v));
+
     private sealed class AlcoholConverter() : ValueConverter<AlcoholPercentage, decimal>(v => v.Value, v => new AlcoholPercentage(v));
+
     private sealed class MoneyConverter() : ValueConverter<Money, decimal>(v => v.Amount, v => new Money(v));
+
     private sealed class NightConverter() : ValueConverter<LogicalNightDate, DateOnly>(v => v.Value, v => new LogicalNightDate(v));
 }

@@ -1660,6 +1660,7 @@
           "consumedAt",
           "venueId",
           "venueName",
+          "isVenuePrivate",
           "eventName",
           "roundId",
           "invitedBy",
@@ -1725,6 +1726,9 @@
               "null",
               "string"
             ]
+          },
+          "isVenuePrivate": {
+            "type": "boolean"
           },
           "eventName": {
             "type": [
@@ -2958,6 +2962,7 @@
         "required": [
           "venueId",
           "venueName",
+          "isPrivate",
           "from",
           "to",
           "points",
@@ -2977,6 +2982,9 @@
               "null",
               "string"
             ]
+          },
+          "isPrivate": {
+            "type": "boolean"
           },
           "from": {
             "type": "string",
