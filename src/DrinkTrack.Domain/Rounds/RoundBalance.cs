@@ -15,12 +15,15 @@ public static class RoundBalanceService
     public static IReadOnlyList<RoundBalance> Balance(IReadOnlyCollection<RoundFact> rounds, IEnumerable<Guid> people)
     {
         var everyone = people.ToHashSet();
-        return [.. everyone.Select(p =>
+        return [.. everyone.Select(Of).OrderByDescending(b => b.Net).ThenBy(b => b.ParticipantId)];
+
+        RoundBalance Of(Guid person)
         {
-            var mine = rounds.Where(r => r.InvitedBy == p).ToList();
-            return new RoundBalance(p, mine.Count, mine.Sum(r => r.Recipients.Count(x => x != p && everyone.Contains(x))), rounds.Count(r => r.InvitedBy != p && everyone.Contains(r.InvitedBy) && r.Recipients.Contains(p)),
-                mine.Count == 0 ? null : mine.Max(r => r.At));
-        }).OrderByDescending(b => b.Net).ThenBy(b => b.ParticipantId)];
+            var mine = rounds.Where(r => r.InvitedBy == person).ToList();
+            var given = mine.Sum(r => r.Recipients.Count(x => x != person && everyone.Contains(x)));
+            var received = rounds.Count(r => r.InvitedBy != person && everyone.Contains(r.InvitedBy) && r.Recipients.Contains(person));
+            return new(person, mine.Count, given, received, mine.Max(r => (DateTime?)r.At));
+        }
     }
 
     /// <summary>A quien más ha recibido y menos ha puesto; a igualdad, a quien hace más que no invita. Null si nadie debe nada.</summary>

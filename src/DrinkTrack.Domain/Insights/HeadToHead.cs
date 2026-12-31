@@ -20,7 +20,7 @@ public static class HeadToHeadComparisonService
             [.. a.Where(f => f.VenueId is not null).Select(f => f.VenueId!.Value).Intersect(b.Select(f => f.VenueId).OfType<Guid>())]);
 
         Side Of(Guid me, Guid rival, List<ConsumptionFact> mine) => new(me, mine.Sum(f => f.Points), mine.Sum(f => f.Quantity), mine.Select(f => f.Night).Distinct().Count(), mine.Sum(f => f.StandardUnits),
-            mine.Favorite(f => f.DrinkName), mine.Count == 0 ? null : mine.GroupBy(f => f.Category).OrderByDescending(g => g.Sum(f => f.Quantity)).ThenBy(g => g.Key).First().Key,
+            mine.Favorite(f => f.DrinkName), mine.GroupBy(f => f.Category).OrderByDescending(g => g.Sum(f => f.Quantity)).ThenBy(g => g.Key).FirstOrDefault()?.Key,
             rounds.Count(r => r.InvitedBy == me && r.Recipients.Contains(rival)), eventsWon.GetValueOrDefault(me));
     }
 

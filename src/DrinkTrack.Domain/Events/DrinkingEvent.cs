@@ -13,10 +13,13 @@ public sealed record EventSummary(Guid? MvpId, int MvpPoints, int Participants, 
     public static EventSummary Of(IReadOnlyCollection<ConsumptionFact> facts, NightCalendar calendar)
     {
         var mvp = RankingDomainService.Order(facts.Tally()).FirstOrDefault();
-        return new(mvp?.ParticipantId, mvp?.Points ?? 0, facts.Select(f => f.ParticipantId).Distinct().Count(), facts.Sum(f => f.Quantity), facts.Liters(), facts.Sum(f => f.StandardUnits),
-            facts.Favorite(f => f.DrinkName), facts.Count == 0 ? null : facts.GroupBy(f => calendar.Local(f.ConsumedAt).Hour).OrderByDescending(g => g.Sum(f => f.Quantity)).ThenBy(g => g.Min(f => f.ConsumedAt)).First().Key,
-            facts.FavoriteVenue());
+        var people = facts.Select(f => f.ParticipantId).Distinct().Count();
+        return new(mvp?.ParticipantId, mvp?.Points ?? 0, people, facts.Sum(f => f.Quantity), facts.Liters(), facts.Sum(f => f.StandardUnits),
+            facts.Favorite(f => f.DrinkName), PeakHourOf(facts, calendar), facts.FavoriteVenue());
     }
+
+    private static int? PeakHourOf(IReadOnlyCollection<ConsumptionFact> facts, NightCalendar calendar) =>
+        facts.GroupBy(f => calendar.Local(f.ConsumedAt).Hour).OrderByDescending(g => g.Sum(f => f.Quantity)).ThenBy(g => g.Min(f => f.ConsumedAt)).FirstOrDefault()?.Key;
 }
 
 public sealed record DrinkingEventClosed(Guid EventId, Guid? GroupId, Guid? MvpId) : IDomainEvent;
@@ -56,7 +59,12 @@ public class DrinkingEvent : AggregateRoot
     public EventSummary? Summary { get; private set; }
     public IReadOnlyList<EventParticipant> Participants => _participants;
 
-    public EventStatus StatusAt(DateTime now) => ClosedAt is not null ? EventStatus.Closed : now < StartsAt ? EventStatus.Scheduled : EventStatus.Active;
+    public EventStatus StatusAt(DateTime now)
+    {
+        if (ClosedAt is not null) return EventStatus.Closed;
+        return now < StartsAt ? EventStatus.Scheduled : EventStatus.Active;
+    }
+
     public bool Has(Guid participant) => _participants.Any(p => p.ParticipantId == participant);
 
     /// <summary>Si lo que alguien toma en ese momento cuenta para este evento.</summary>

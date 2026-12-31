@@ -57,8 +57,10 @@ public class Groups(IGroupRepository groups, IParticipantRepository participants
         var people = scope.Participants ?? [.. scope.Event!.Participants.Select(p => p.ParticipantId)];
         var balances = RoundBalanceService.Balance(await rounds.FactsAsync(group, @event, null, ct), people);
         var aliases = await participants.AliasesAsync(people, ct);
-        return new([.. balances.Select(b => new BalanceRow(new(b.ParticipantId, aliases.Alias(b.ParticipantId)), b.ParticipantId == me.Id, b.Rounds, b.Given, b.Received, b.Net))],
-            RoundBalanceService.NextToPay(balances) is { } next ? new(next, aliases.Alias(next)) : null);
+        return new([.. balances.Select(Row)], RoundBalanceService.NextToPay(balances) is { } next ? Person(next) : null);
+
+        BalanceRow Row(RoundBalance b) => new(Person(b.ParticipantId), b.ParticipantId == me.Id, b.Rounds, b.Given, b.Received, b.Net);
+        PersonView Person(Guid id) => new(id, aliases.Alias(id));
     }
 
     // En su turno, como al entrar y al irse: que quede un administrador, y que el grupo se borre solo si está vacío, depende de todos los miembros.
@@ -79,7 +81,9 @@ public class Groups(IGroupRepository groups, IParticipantRepository participants
     private async Task<IReadOnlyList<GroupView>> ViewsAsync(Me me, IReadOnlyList<Group> list, CancellationToken ct)
     {
         var aliases = await participants.AliasesAsync([.. list.SelectMany(g => g.Members).Select(m => m.ParticipantId).Distinct()], ct);
-        return [.. list.Select(g => new GroupView(g.Id, g.Name, g.Description, g.InviteCode, g.IsAdmin(me.Id),
-            [.. g.Members.Select(m => new MemberView(new(m.ParticipantId, aliases.Alias(m.ParticipantId)), m.Role, m.ParticipantId == me.Id)).OrderBy(m => m.Person.Alias)]))];
+        return [.. list.Select(View)];
+
+        GroupView View(Group g) => new(g.Id, g.Name, g.Description, g.InviteCode, g.IsAdmin(me.Id), [.. g.Members.Select(Member).OrderBy(m => m.Person.Alias)]);
+        MemberView Member(GroupMember m) => new(new(m.ParticipantId, aliases.Alias(m.ParticipantId)), m.Role, m.ParticipantId == me.Id);
     }
 }

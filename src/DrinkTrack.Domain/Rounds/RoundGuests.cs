@@ -5,7 +5,10 @@ namespace DrinkTrack.Domain.Rounds;
 
 public static class RoundGuestsService
 {
-    /// <summary>A quién se puede invitar. Eligiendo grupo o evento, a los suyos, y con los dos, a quien esté en ambos. Sin elegir, a quien comparta algún grupo o el evento en marcha.</summary>
+    /// <summary>
+    /// A quién se puede invitar. Eligiendo grupo o evento, a los suyos, y con los dos, a quien esté en ambos. Sin elegir, a quien comparta
+    /// algún grupo o el evento en marcha.
+    /// </summary>
     /// <param name="chosen">El evento que ha elegido quien invita.</param>
     /// <param name="current">El que está en marcha, lo haya elegido o no.</param>
     /// <param name="own">Los grupos de quien invita. Solo se miran si no elige nada.</param>

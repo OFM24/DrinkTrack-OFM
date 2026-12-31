@@ -29,7 +29,7 @@ public static class PersonalLimitsService
     {
         if (limits.Units is null && limits.Budget is null) return null;
         var used = Math.Max(limits.Units is { } u ? units / u : 0, limits.Budget is { } b ? spent / b : 0);
-        return used >= 1 ? LimitLevel.Over : used >= .8m ? LimitLevel.Near : LimitLevel.Ok;
+        return used switch { >= 1 => LimitLevel.Over, >= .8m => LimitLevel.Near, _ => LimitLevel.Ok };
     }
 }
 

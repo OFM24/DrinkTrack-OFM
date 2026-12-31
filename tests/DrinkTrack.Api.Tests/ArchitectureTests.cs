@@ -5,7 +5,10 @@ namespace DrinkTrack.Api.Tests;
 
 public class ArchitectureTests
 {
-    /// <summary>La API entra por los casos de uso: los puertos son para ellos y para los adaptadores. Si un día hace falta una excepción, que se diga aquí cuál y por qué.</summary>
+    /// <summary>
+    /// La API entra por los casos de uso: los puertos son para ellos y para los adaptadores. Hoy no hay excepciones; si hace falta una, que se
+    /// diga aquí cuál y por qué.
+    /// </summary>
     [Fact]
     public void La_API_no_usa_los_puertos_de_persistencia()
     {

@@ -88,7 +88,8 @@ public class MayorKeeper(IVenueRepository venues, IMayoraltyRepository mayoralti
     {
         if (await venues.FindAsync(venueId, ct) is not { } venue) return;
         var (current, now) = (await mayoralties.CurrentAsync(venueId, ct), clock.Now());
-        IReadOnlyList<Tally> tallies = venue.Type == VenueType.Home ? [] : await consumptions.TallyAsync(new(VenueId: venueId, Range: Window(calendar, now)), ct); // Una casa no se disputa.
+        // Una casa no se disputa.
+        IReadOnlyList<Tally> tallies = venue.Type == VenueType.Home ? [] : await consumptions.TallyAsync(new(VenueId: venueId, Range: Window(calendar, now)), ct);
         var elected = VenueMayorService.Elect(tallies, current?.HolderId);
         if (elected is not null && elected.ParticipantId == current?.HolderId) { current.Update(elected.Points); return; }
         current?.End(now);
