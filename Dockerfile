@@ -9,6 +9,7 @@ RUN npm run build
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS compilacion
 WORKDIR /repo
 COPY Directory.Build.props nuget.config ./
+COPY paquetes/ paquetes/
 COPY src/DrinkTrack.Domain/*.csproj src/DrinkTrack.Domain/
 COPY src/DrinkTrack.Application/*.csproj src/DrinkTrack.Application/
 COPY src/Artifact.DrinkTrack.MySql/*.csproj src/Artifact.DrinkTrack.MySql/
