@@ -36,12 +36,13 @@ public class Profiles(IParticipantRepository participants, IConsumptionRepositor
         return new(p.Id, new(p.Alias, p.DefaultGroupId, p.Limits.Units, p.Limits.Budget, p.Limits.Period), await StreaksAsync(me.Id, ct), await AchievementsAsync(me.Id, ct), total?.Points ?? 0, total?.Drinks ?? 0, total?.Nights ?? 0);
     }
 
-    public async Task UpdateAsync(Me me, ProfileData data, CancellationToken ct = default)
+    // En su turno: si no, a quien sacan de un grupo en ese momento se le quedaría puesto.
+    public Task UpdateAsync(Me me, ProfileData data, CancellationToken ct = default) => unit.InTurnAsync(async () =>
     {
         if (data.DefaultGroupId is { } group) await access.GroupAsync(me, group, ct);
         (await participants.GetAsync(me.Id, ct)).Update(data.Alias, data.DefaultGroupId, new(data.UnitsLimit, data.Budget, data.LimitPeriod));
         await unit.SaveAsync(ct);
-    }
+    }, ct);
 
     public async Task<LimitView> LimitAsync(Guid participant, CancellationToken ct = default)
     {

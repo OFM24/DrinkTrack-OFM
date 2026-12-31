@@ -15,14 +15,15 @@ public class Events(IEventRepository events, IGroupRepository groups, IParticipa
 
     public async Task<EventView> GetAsync(Me me, Guid id, CancellationToken ct = default) => (await ViewsAsync(me, [await access.EventAsync(me, id, ct)], ct))[0];
 
-    public async Task<EventView> CreateAsync(Me me, EventData data, CancellationToken ct = default)
+    // En su turno: el grupo no puede borrarse, ni quien lo crea salir de él, entre que se mira y se guarda.
+    public Task<EventView> CreateAsync(Me me, EventData data, CancellationToken ct = default) => unit.InTurnAsync(async () =>
     {
         if (data.GroupId is { } group) await access.GroupAsync(me, group, ct);
         var created = new DrinkingEvent(me.Id, data.GroupId, data.Name, data.StartsAt, data.EndsAt, clock.Now());
         events.Add(created);
         await unit.SaveAsync(ct);
         return (await ViewsAsync(me, [created], ct))[0];
-    }
+    }, ct);
 
     public Task<EventView> EditAsync(Me me, Guid id, EventData data, CancellationToken ct = default) => ChangeAsync(me, id, (e, admin) => { e.Edit(me.Id, admin, data.Name, data.StartsAt, data.EndsAt, clock.Now()); return Task.CompletedTask; }, ct);
     public Task<EventView> JoinAsync(Me me, Guid id, CancellationToken ct = default) => ChangeAsync(me, id, (e, _) => { e.Join(me.Id, clock.Now()); return Task.CompletedTask; }, ct);

@@ -27,10 +27,14 @@ public class Groups(IGroupRepository groups, IParticipantRepository participants
 
     public async Task<GroupView> JoinAsync(Me me, string code, CancellationToken ct = default)
     {
-        var group = await groups.FindByCodeAsync(Group.CleanCode(code), ct) ?? throw new NotFoundException("Ningún grupo tiene ese código.");
-        group.Join(me.Id, code, clock.Now());
-        await unit.SaveAsync(ct);
-        return await ViewAsync(me, group, ct);
+        var joined = await unit.InTurnAsync(async () =>
+        {
+            var group = await groups.FindByCodeAsync(Group.CleanCode(code), ct) ?? throw new NotFoundException("Ningún grupo tiene ese código.");
+            group.Join(me.Id, code, clock.Now());
+            await unit.SaveAsync(ct);
+            return group;
+        }, ct);
+        return await ViewAsync(me, joined, ct);
     }
 
     public Task<GroupView> EditAsync(Me me, Guid id, GroupData data, CancellationToken ct = default) => ChangeAsync(me, id, g => g.Edit(me.Id, data.Name, data.Description), ct);
@@ -38,13 +42,13 @@ public class Groups(IGroupRepository groups, IParticipantRepository participants
     public Task<GroupView> ChangeRoleAsync(Me me, Guid id, Guid person, GroupRole role, CancellationToken ct = default) => ChangeAsync(me, id, g => g.ChangeRole(me.Id, person, role), ct);
 
     /// <summary>Al irse la última persona, el grupo se borra con sus eventos.</summary>
-    public async Task RemoveAsync(Me me, Guid id, Guid person, CancellationToken ct = default)
+    public Task RemoveAsync(Me me, Guid id, Guid person, CancellationToken ct = default) => unit.InTurnAsync(async () =>
     {
         var group = await access.GroupAsync(me, id, ct);
         if (group.Remove(me.Id, person)) groups.Remove(group);
         (await participants.FindAsync(person, ct))?.ForgetGroup(id);
         await unit.SaveAsync(ct);
-    }
+    }, ct);
 
     public async Task<BalanceView> BalanceAsync(Me me, Guid? group, Guid? @event, CancellationToken ct = default)
     {
@@ -57,12 +61,17 @@ public class Groups(IGroupRepository groups, IParticipantRepository participants
             RoundBalanceService.NextToPay(balances) is { } next ? new(next, aliases.Alias(next)) : null);
     }
 
+    // En su turno, como al entrar y al irse: que quede un administrador, y que el grupo se borre solo si está vacío, depende de todos los miembros.
     private async Task<GroupView> ChangeAsync(Me me, Guid id, Action<Group> change, CancellationToken ct)
     {
-        var group = await access.GroupAsync(me, id, ct);
-        change(group);
-        await unit.SaveAsync(ct);
-        return await ViewAsync(me, group, ct);
+        var changed = await unit.InTurnAsync(async () =>
+        {
+            var group = await access.GroupAsync(me, id, ct);
+            change(group);
+            await unit.SaveAsync(ct);
+            return group;
+        }, ct);
+        return await ViewAsync(me, changed, ct);
     }
 
     private async Task<GroupView> ViewAsync(Me me, Group group, CancellationToken ct) => (await ViewsAsync(me, [group], ct))[0];

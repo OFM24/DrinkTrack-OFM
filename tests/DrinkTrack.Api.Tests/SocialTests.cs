@@ -242,4 +242,39 @@ public class SocialTests(ApiFactory api)
         Assert.Null((await ana.ReadAsync("/inicio"))["defaultGroupId"]);
         Assert.Equal(3, (await ana.ReadAsync("/perfil")).Number("points")); // Lo apuntado se conserva.
     }
+
+    [Fact]
+    public async Task Dos_administradores_a_la_vez_no_dejan_el_grupo_sin_ninguno()
+    {
+        var (ana, luis, eva) = (await api.PersonAsync("Ana"), await api.PersonAsync("Luis"), await api.PersonAsync("Eva"));
+        var orphans = new List<string>();
+        for (var i = 0; i < 20; i++)
+        {
+            var group = await ana.SendAsync("/grupos", new { name = "Peña" });
+            var path = $"/grupos/{group.Text("id")}/miembros";
+            foreach (var p in new[] { luis, eva }) await p.SendAsync("/grupos/entrar", new { code = group.Text("inviteCode") });
+            await ana.PutAsync($"{path}/{luis.Id}", new { role = "Admin" });
+            // Unas veces dejan de serlo los dos y otras se van los dos, y queda Eva.
+            var leaving = i % 2 == 1;
+            await Task.WhenAll(new[] { ana, luis }.Select(p => leaving ? p.DeleteAsync($"{path}/{p.Id}") : p.PutStatusAsync($"{path}/{p.Id}", new { role = "Member" })));
+            if (await api.QueryAsync<long>($"SELECT COUNT(*) FROM group_members WHERE group_id = '{group.Text("id")}' AND role = 'Admin'") == 0) orphans.Add(leaving ? "irse" : "degradarse");
+        }
+        Assert.Empty(orphans);
+    }
+
+    [Fact]
+    public async Task Quien_entra_mientras_se_va_el_ultimo_no_se_queda_sin_grupo()
+    {
+        var (ana, luis) = (await api.PersonAsync("Ana"), await api.PersonAsync("Luis"));
+        for (var i = 0; i < 20; i++)
+        {
+            var group = await ana.SendAsync("/grupos", new { name = "Peña" });
+            var path = $"/grupos/{group.Text("id")}";
+            var (join, leave) = (luis.PostStatusAsync("/grupos/entrar", new { code = group.Text("inviteCode") }), ana.DeleteAsync($"{path}/miembros/{ana.Id}"));
+            Assert.Equal(NoContent, await leave);
+            // O ha llegado antes de que se fuera, y ahora lo lleva él, o ya no había grupo.
+            if (await join == OK) Assert.True((await luis.ReadAsync(path))["isAdmin"]!.GetValue<bool>());
+            else Assert.Equal((NotFound, NotFound), (await join, await luis.GetStatusAsync(path)));
+        }
+    }
 }

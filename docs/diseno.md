@@ -46,7 +46,7 @@ El aviso personal no necesita evento: se calcula al leer y va en la respuesta de
 
 ### De una en una
 
-El doble toque, el alcalde y el líder dependen de lo que otra persona pueda estar apuntando en ese mismo instante. Por eso todo lo que cambia consumiciones, rondas o eventos pasa por `IUnitOfWork.InTurnAsync`: bloquea la única fila de `turns` antes de leer nada y la suelta al confirmar. Cada turno dura unos milisegundos. También vale entre las dos versiones que conviven durante un despliegue.
+El doble toque, el alcalde y el líder dependen de lo que otra persona pueda estar apuntando en ese mismo instante. Tampoco basta con mirar solo lo propio para que un grupo tenga siempre un administrador, o para borrarlo al irse el último. Por eso todo lo que cambia consumiciones, rondas, eventos o los miembros de un grupo pasa por `IUnitOfWork.InTurnAsync`: bloquea la única fila de `turns` antes de leer nada y la suelta al confirmar. Cada turno dura unos milisegundos. También vale entre las dos versiones que conviven durante un despliegue.
 
 ### Lo que pasa solo con el tiempo
 

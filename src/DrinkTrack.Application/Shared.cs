@@ -48,6 +48,13 @@ internal static class SharedExtensions
 
     public static string Alias(this IReadOnlyDictionary<Guid, string> aliases, Guid id) => aliases.GetValueOrDefault(id, "Alguien");
 
+    /// <summary>Un turno del que no hace falta devolver nada.</summary>
+    public static Task InTurnAsync(this IUnitOfWork unit, Func<Task> work, CancellationToken ct) => unit.InTurnAsync(async () =>
+    {
+        await work();
+        return true;
+    }, ct);
+
     /// <summary>Con los nombres repetidos la base de datos responde un conflicto genérico: aquí se dice cuál es.</summary>
     public static async Task SaveUniqueAsync(this IUnitOfWork unit, string duplicated, CancellationToken ct)
     {

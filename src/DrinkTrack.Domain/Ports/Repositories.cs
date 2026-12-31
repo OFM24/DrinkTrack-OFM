@@ -17,8 +17,8 @@ public interface IUnitOfWork
     Task SaveAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Hace el trabajo entero en una transacción y de uno en uno en toda la aplicación. Lo usan las consumiciones: el doble toque, los alcaldes y los
-    /// líderes dependen de lo que otro pueda estar apuntando en ese mismo momento.
+    /// Hace el trabajo entero en una transacción y de uno en uno en toda la aplicación. Lo usan las consumiciones y los miembros de los grupos: el doble
+    /// toque, los alcaldes, los líderes o que quede un administrador dependen de lo que otro pueda estar haciendo en ese mismo momento.
     /// </summary>
     Task<T> InTurnAsync<T>(Func<Task<T>> work, CancellationToken ct = default);
 }
