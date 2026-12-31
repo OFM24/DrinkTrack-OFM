@@ -19,7 +19,7 @@ public class MaintenanceWorker(IServiceScopeFactory scopes, TimeProvider clock, 
                     await maintenance.RefreshMayorsAsync(stopping);
             }
             // También una cancelación que nadie ha pedido, como una espera agotada: si saliera de aquí, .NET apagaría la aplicación.
-            catch (Exception ex) when (!stopping.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stopping.IsCancellationRequested)
             {
                 log.LogWarning(ex, "Ha fallado el mantenimiento. Se repite en un minuto.");
             }
