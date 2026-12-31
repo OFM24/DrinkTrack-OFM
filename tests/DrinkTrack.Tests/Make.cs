@@ -1,6 +1,8 @@
 using DrinkTrack.Domain.Common;
 using DrinkTrack.Domain.Consumptions;
 using DrinkTrack.Domain.Drinks;
+using DrinkTrack.Domain.Events;
+using DrinkTrack.Domain.Groups;
 
 namespace DrinkTrack.Tests;
 
@@ -18,10 +20,26 @@ internal static class Make
 
     public static Drink Beer() => new(Ana, "Cerveza", DrinkCategory.Beer, [new("Tercio", new(330), new(5)), new("Caña", new(200), new(5))], false);
 
-    public static Consumption Consumption(Guid? who = null, int quantity = 1, DateTime? at = null, Guid? venue = null, Drink? drink = null)
+    public static Consumption Consumption(Guid? who = null, int quantity = 1, DateTime? at = null, Guid? venue = null, Drink? drink = null, DrinkingEvent? party = null)
     {
         drink ??= Beer();
-        return new(who ?? Ana, drink, drink.Formats[0].Id, quantity, null, new(at ?? Now, venue), Calendar, Now);
+        return new(who ?? Ana, new(drink, drink.Formats[0].Id, quantity), new(at ?? Now, venue, party), Calendar, Now);
+    }
+
+    /// <summary>En marcha desde hace una hora, con quien lo crea y estos más.</summary>
+    public static DrinkingEvent Party(params Guid[] guests)
+    {
+        var party = new DrinkingEvent(Ana, null, "Fiestas", Now.AddHours(-1), Now.AddDays(1), Now.AddDays(-1));
+        foreach (var guest in guests) party.Join(guest, Now.AddDays(-1));
+        return party;
+    }
+
+    /// <summary>De Ana, con estos más.</summary>
+    public static Group Crew(params Guid[] members)
+    {
+        var group = new Group(Ana, "Peña", null, Now);
+        foreach (var member in members) group.Join(member, group.InviteCode, Now);
+        return group;
     }
 
     private static int _next = 1000;

@@ -62,6 +62,18 @@ public class DrinkingEvent : AggregateRoot
     /// <summary>Si lo que alguien toma en ese momento cuenta para este evento.</summary>
     public bool Covers(Guid participant, DateTime at) => ClosedAt is null && at >= StartsAt && at < EndsAt && Has(participant);
 
+    public void DemandCovers(Guid participant, DateTime at)
+    {
+        if (!Covers(participant, at)) throw new DomainException($"«{Name}» no está en marcha a esa hora, o no estás apuntado.");
+    }
+
+    /// <summary>Si lo que ya contaba sigue contando al corregir la hora. Uno cerrado no cambia: su resumen ya está hecho.</summary>
+    public bool Keeps(Guid participant, DateTime at) => ClosedAt is not null || Covers(participant, at);
+
+    /// <summary>Para cuál cuenta lo que alguien toma sin elegir evento: si hay varios en marcha, el último en empezar.</summary>
+    public static DrinkingEvent? CountingFor(Guid participant, DateTime at, IEnumerable<DrinkingEvent> open) =>
+        open.Where(e => e.Covers(participant, at)).MaxBy(e => (e.StartsAt, e.Id));
+
     public void Edit(Guid by, bool groupAdmin, string name, DateTime startsAt, DateTime endsAt, DateTime nowUtc) { DemandOwner(by, groupAdmin); DemandOpen(); Set(name, startsAt, endsAt, nowUtc); }
 
     public void Join(Guid participant, DateTime nowUtc)

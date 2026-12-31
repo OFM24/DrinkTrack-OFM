@@ -27,7 +27,7 @@ public class Achievement
 /// <param name="Context">Vacío si solo se consigue una vez.</param>
 public sealed record AchievementKey(string Code, string Context = "");
 
-public sealed record AchievementUnlocked(Guid ParticipantId, string Code, Guid? EventId) : IDomainEvent;
+public sealed record AchievementUnlocked(Guid ParticipantId, string Code, Guid? EventId, DateTime At) : IDomainEvent;
 
 /// <summary>Un logro conseguido. No se retira, aunque después se corrija lo que lo dio.</summary>
 public class ParticipantAchievement : AggregateRoot
@@ -37,7 +37,7 @@ public class ParticipantAchievement : AggregateRoot
     public ParticipantAchievement(Guid participantId, AchievementKey key, Guid? consumptionId, Guid? eventId, DateTime nowUtc)
     {
         (ParticipantId, Code, Context, ConsumptionId, EventId, UnlockedAt) = (participantId, key.Code, key.Context, consumptionId, eventId, nowUtc.ToSecond());
-        Raise(new AchievementUnlocked(participantId, key.Code, eventId));
+        Raise(new AchievementUnlocked(ParticipantId, Code, EventId, UnlockedAt));
     }
 
     public Guid ParticipantId { get; private set; }

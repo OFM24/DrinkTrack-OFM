@@ -22,7 +22,7 @@ public static class ApiEndpoints
         api.MapGet("/sesion", async (ClaimsPrincipal me, Profiles use, CancellationToken ct) => { var who = await use.WhoAsync(me.Me(), ct); return new SessionView(who.Id, who.Alias, me.Me().IsAdmin); });
         api.MapDelete("/sesion", async (HttpContext http, AccessSessions sessions) => { await sessions.CloseAsync(http); return Results.NoContent(); });
 
-        api.MapGet("/inicio", (ClaimsPrincipal me, Feed use, CancellationToken ct) => use.HomeAsync(me.Me(), ct));
+        api.MapGet("/inicio", (ClaimsPrincipal me, Home use, CancellationToken ct) => use.GetAsync(me.Me(), ct));
         api.MapGet("/actividad", (Guid? grupo, Guid? evento, DateTimeOffset? antes, ClaimsPrincipal me, Feed use, CancellationToken ct) => use.LatestAsync(me.Me(), grupo, evento, antes?.UtcDateTime, ct));
         api.MapGet("/ranking", (TimePeriod? periodo, Guid? grupo, Guid? evento, DrinkCategory? categoria, ClaimsPrincipal me, Rankings use, CancellationToken ct) => use.GetAsync(me.Me(), periodo ?? TimePeriod.Month, grupo, evento, categoria, ct));
         api.MapGet("/personas", (Profiles use, CancellationToken ct) => use.PeopleAsync(ct));
@@ -57,8 +57,8 @@ public static class ApiEndpoints
 
     private static void MapRounds(RouteGroupBuilder g)
     {
-        g.MapPost("/", (RoundData data, ClaimsPrincipal me, ConsumptionLog use, CancellationToken ct) => use.InviteAsync(me.Me(), data, ct));
-        g.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal me, ConsumptionLog use, CancellationToken ct) => { await use.CancelRoundAsync(me.Me(), id, ct); return Results.NoContent(); });
+        g.MapPost("/", (RoundData data, ClaimsPrincipal me, Rounds use, CancellationToken ct) => use.InviteAsync(me.Me(), data, ct));
+        g.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal me, Rounds use, CancellationToken ct) => { await use.CancelAsync(me.Me(), id, ct); return Results.NoContent(); });
         g.MapGet("/balance", (Guid? grupo, Guid? evento, ClaimsPrincipal me, Groups use, CancellationToken ct) => use.BalanceAsync(me.Me(), grupo, evento, ct));
     }
 

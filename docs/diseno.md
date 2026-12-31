@@ -2,7 +2,7 @@
 
 ## Capas
 
-Hexagonal: las dependencias van siempre hacia el dominio. Un test falla si alguna se invierte.
+Hexagonal: las dependencias van siempre hacia el dominio. Un test falla si alguna se invierte, y otro, si la API usa un puerto de persistencia sin pasar por un caso de uso.
 
 | Proyecto | Contenido | Depende de |
 | --- | --- | --- |
@@ -21,14 +21,14 @@ Hexagonal: las dependencias van siempre hacia el dominio. Un test falla si algun
 | `Venue` | `GeoCoordinates` | Único por nombre y localidad normalizados. Una casa es de quien la creó y no guarda coordenadas |
 | `Mayoralty` | | Un alcalde vigente por local; los anteriores quedan en el historial |
 | `DrinkingEvent` | `EventParticipant`, `EventSummary` | 31 días como mucho. Cerrado, ya no cambia |
-| `Consumption` | Copia de la bebida, `Reaction` | De 1 a 10 unidades, sin fechas futuras ni de hace más de un año. Solo la cambia quien la tomó |
+| `Consumption` | Copia de la bebida, `Reaction` | De 1 a 10 unidades, sin fechas futuras ni de hace más de un año. Solo la cambia quien la tomó. Cuenta para un evento si está en marcha y en él está quien bebe |
 | `Round` | `RoundRecipient` | Al menos otra persona, y todas del grupo o del evento. Se anula entera durante 12 horas |
 | `ParticipantAchievement` | | Una vez por logro, o por evento en el MVP. No se retira |
 | `RankingLeadership` | | El líder de cada mes, entre todos y en cada grupo |
 
 **Objetos de valor:** `CoreUserId`, `Points`, `VolumeMl`, `AlcoholPercentage`, `AlcoholMetrics`, `Money`, `GeoCoordinates`, `NormalizedVenueName`, `LogicalNightDate`, `NightRange`, `PersonalLimits` y `StreakInfo`. Ninguno puede existir con un valor no válido. `DrinkCategory`, `ReactionType` y `TimePeriod` son enumeraciones.
 
-**Servicios:** `AlcoholMetricsService`, `PersonalLimitsService`, `RankingDomainService`, `VenueMayorService`, `StreakCalculatorService`, `RoundBalanceService`, `AchievementEvaluationService`, `HeadToHeadComparisonService`, `WrappedSummaryService`, `QuickSuggestionService`, `NightRoute` y `DoubleTapGuard`. Son funciones puras sobre `ConsumptionFact`, una vista ligera de cada consumición.
+**Servicios:** `AlcoholMetricsService`, `PersonalLimitsService`, `RankingDomainService`, `VenueMayorService`, `StreakCalculatorService`, `RoundBalanceService`, `RoundGuestsService`, `AchievementEvaluationService`, `HeadToHeadComparisonService`, `WrappedSummaryService`, `QuickSuggestionService`, `NightRoute` y `DoubleTapGuard`. Son funciones puras. Las que echan cuentas miran `ConsumptionFact`, una vista ligera de cada consumición.
 
 ### Eventos
 

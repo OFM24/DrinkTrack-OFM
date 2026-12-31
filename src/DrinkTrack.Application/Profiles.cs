@@ -10,10 +10,8 @@ public sealed record PersonView(Guid Id, string Alias);
 public sealed record StreaksView(StreakInfo Daily, StreakInfo Weekend);
 public sealed record AchievementView(string Code, string Name, string Description, DateTime? UnlockedAt, int Times);
 public sealed record ProfileView(Guid Id, ProfileData Data, StreaksView Streaks, IReadOnlyList<AchievementView> Achievements, int Points, int Drinks, int Nights);
-/// <param name="Level">Null si no se ha puesto ningún aviso.</param>
-public sealed record LimitView(decimal Units, decimal Spent, decimal? UnitsLimit, decimal? Budget, LimitPeriod Period, LimitLevel? Level);
 
-public class Profiles(IParticipantRepository participants, IConsumptionRepository consumptions, IRoundRepository rounds, IAchievementRepository achievements, Access access, IUnitOfWork unit, NightCalendar calendar, TimeProvider clock)
+public class Profiles(IParticipantRepository participants, IConsumptionRepository consumptions, IAchievementRepository achievements, Access access, IUnitOfWork unit, NightCalendar calendar, TimeProvider clock)
 {
     /// <summary>Crea el perfil la primera vez que alguien llega desde el SSO. Su nombre solo sirve de alias inicial: después manda el que elija.</summary>
     public async Task<Guid> EnsureAsync(CoreUserId user, string? name, CancellationToken ct = default)
@@ -44,14 +42,6 @@ public class Profiles(IParticipantRepository participants, IConsumptionRepositor
         await unit.SaveAsync(ct);
     }, ct);
 
-    public async Task<LimitView> LimitAsync(Guid participant, CancellationToken ct = default)
-    {
-        var limits = (await participants.GetAsync(participant, ct)).Limits;
-        var range = calendar.RangeOf(limits.Period == LimitPeriod.Week ? TimePeriod.Week : TimePeriod.Tonight, clock.Now());
-        var facts = await consumptions.FactsAsync(new([participant], range), ct);
-        var (units, spent) = (facts.Sum(f => f.StandardUnits), facts.Sum(f => f.Spent) + await rounds.PaidAsync(participant, range, ct));
-        return new(units, spent, limits.Units, limits.Budget, limits.Period, PersonalLimitsService.Check(limits, units, spent));
-    }
 
     /// <summary>Se calculan al leer: la guardada no sabe que hoy ya es otro día.</summary>
     private async Task<StreaksView> StreaksAsync(Guid participant, CancellationToken ct)

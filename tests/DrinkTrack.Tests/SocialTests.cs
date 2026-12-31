@@ -9,19 +9,21 @@ namespace DrinkTrack.Tests;
 
 public class SocialTests
 {
-    private static (Round Round, IReadOnlyList<Consumption> Consumptions) Invite(Guid[] people, Guid[]? allowed = null, Guid? party = null, Guid[]? inEvent = null)
+    private static (Round Round, IReadOnlyList<Consumption> Consumptions) Invite(Guid[] people, Guid[]? allowed = null, DrinkingEvent? party = null)
     {
         var beer = Beer();
-        return Round.Invite(Ana, people, (allowed ?? people).ToHashSet(), beer, beer.Formats[0].Id, null, new(Now, Bar, party), (inEvent ?? []).ToHashSet(), new(12), Calendar, Now);
+        return Round.Invite(Ana, new(beer, beer.Formats[0].Id, people, (allowed ?? people).ToHashSet(), TotalCost: new(12)), new(Now, Bar, party), Calendar, Now);
     }
 
     [Fact]
     public void Una_ronda_apunta_una_a_cada_uno()
     {
-        var (round, consumptions) = Invite([Ana, Luis, Eva, Luis], party: Id(9), inEvent: [Ana, Luis]);
+        var party = Party(Luis);
+        var (round, consumptions) = Invite([Ana, Luis, Eva, Luis], party: party);
         Assert.Equal([Ana, Luis, Eva], consumptions.Select(c => c.ParticipantId));
         Assert.All(consumptions, c => Assert.Equal((round.Id, Bar, 1), (c.RoundId, c.VenueId, c.Quantity)));
-        Assert.Equal([Id(9), Id(9), null], consumptions.Select(c => c.EventId)); // Eva no está en el evento.
+        Assert.Equal([party.Id, party.Id, null], consumptions.Select(c => c.EventId)); // Eva no está en el evento.
+        Assert.Equal((party.Id, 12m), (round.EventId, round.TotalCost!.Amount));
         Assert.Equal(consumptions.Select(c => c.Id), round.Recipients.Select(r => r.ConsumptionId));
     }
 
@@ -32,7 +34,32 @@ public class SocialTests
         Assert.Throws<DomainException>(() => Invite([Ana]));
         Assert.Throws<ForbiddenException>(() => Invite([Luis, Eva], allowed: [Luis]));
         Assert.Throws<DomainException>(() => Invite([.. Enumerable.Range(1, 31).Select(Id)]));
-        Assert.Throws<DomainException>(() => Invite([Luis]).Consumptions[0].Correct(Luis, 5, null, Now, null, null, Calendar, Now));
+        Assert.Throws<DomainException>(() => Invite([Luis]).Consumptions[0].Correct(Luis, 5, null, new(Now), Calendar, Now));
+        var party = Party();
+        party.Close(Ana, false, [], Calendar, Now);
+        Assert.Throws<DomainException>(() => Invite([Luis], party: party)); // El evento tiene que contar para quien invita.
+    }
+
+    [Fact]
+    public void A_quien_se_puede_invitar()
+    {
+        var (group, other, party) = (Crew(Luis, Eva), Crew(Id(4)), Party(Eva, Id(5)));
+        Assert.Equal([Ana, Luis, Eva], RoundGuestsService.Of(group, null, party, [group, other]).Order()); // Al elegir grupo, solo a los suyos.
+        Assert.Equal([Ana, Eva, Id(5)], RoundGuestsService.Of(null, party, party, [group, other]).Order());
+        Assert.Equal([Ana, Eva], RoundGuestsService.Of(group, party, party, []).Order());
+        Assert.Equal([Ana, Luis, Eva, Id(4), Id(5)], RoundGuestsService.Of(null, null, party, [group, other]).Order()); // Sin elegir, a toda la gente cercana.
+        Assert.Empty(RoundGuestsService.Of(null, null, null, []));
+    }
+
+    [Fact]
+    public void Sin_elegir_evento_cuenta_para_el_ultimo_en_empezar()
+    {
+        var party = Party(Luis);
+        var newer = new DrinkingEvent(Ana, null, "Cena", Now.AddMinutes(-5), Now.AddHours(1), Now.AddDays(-1));
+        Assert.Equal(newer, DrinkingEvent.CountingFor(Ana, Now, [newer, party]));
+        Assert.Equal(party, DrinkingEvent.CountingFor(Ana, Now.AddMinutes(-10), [newer, party]));
+        Assert.Equal(party, DrinkingEvent.CountingFor(Luis, Now, [newer, party]));
+        Assert.Null(DrinkingEvent.CountingFor(Eva, Now, [newer, party]));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using DrinkTrack.Domain.Common;
 using DrinkTrack.Domain.Drinks;
+using DrinkTrack.Domain.Events;
 
 namespace DrinkTrack.Domain.Consumptions;
 
@@ -37,8 +38,12 @@ public class Reaction
     internal void Change(ReactionType type) => Type = type;
 }
 
+/// <summary>Qué se toma y cuánto.</summary>
+public sealed record DrinkOrder(Drink Drink, Guid FormatId, int Quantity = 1, Money? UnitPrice = null);
+
 /// <summary>Dónde y en qué contexto se toma.</summary>
-public sealed record Occasion(DateTime At, Guid? VenueId = null, Guid? EventId = null, Guid? RoundId = null);
+/// <param name="Event">El evento para el que cuenta. Entero, y no solo su identificador, para poder comprobarlo.</param>
+public sealed record Occasion(DateTime At, Guid? VenueId = null, DrinkingEvent? Event = null, Guid? RoundId = null);
 
 /// <summary>Algo que se ha tomado alguien. Guarda una copia de cómo era la bebida: cambiar el catálogo no toca el pasado.</summary>
 public class Consumption : AggregateRoot
@@ -49,13 +54,16 @@ public class Consumption : AggregateRoot
 
     private Consumption() { }
 
-    public Consumption(Guid participantId, Drink drink, Guid formatId, int quantity, Money? unitPrice, Occasion occasion, NightCalendar calendar, DateTime nowUtc)
+    public Consumption(Guid participantId, DrinkOrder order, Occasion occasion, NightCalendar calendar, DateTime nowUtc)
     {
-        var format = drink.Available(formatId);
-        (ParticipantId, FormatId, DrinkId, DrinkName, FormatName, Category) = (participantId, format.Id, drink.Id, drink.Name, format.Name, drink.Category);
-        (UnitPoints, Volume, Alcohol, UnitPrice) = (format.Points, format.Volume, format.Alcohol, unitPrice);
-        (VenueId, EventId, RoundId, RecordedAt) = (occasion.VenueId, occasion.EventId, occasion.RoundId, nowUtc.ToSecond());
-        Count(quantity);
+        occasion.Event?.DemandCovers(participantId, occasion.At);
+        var (drink, format) = (order.Drink, order.Drink.Available(order.FormatId));
+        ParticipantId = participantId;
+        (DrinkId, DrinkName, Category) = (drink.Id, drink.Name, drink.Category);
+        (FormatId, FormatName) = (format.Id, format.Name);
+        (UnitPoints, Volume, Alcohol, UnitPrice) = (format.Points, format.Volume, format.Alcohol, order.UnitPrice);
+        (VenueId, EventId, RoundId, RecordedAt) = (occasion.VenueId, occasion.Event?.Id, occasion.RoundId, nowUtc.ToSecond());
+        Count(order.Quantity);
         Place(occasion.At, calendar, nowUtc);
         Raise(new ConsumptionRecorded(Id, participantId, VenueId, Night));
     }
@@ -83,14 +91,17 @@ public class Consumption : AggregateRoot
     public Guid? RoundId { get; private set; }
     public IReadOnlyList<Reaction> Reactions => _reactions;
 
-    public void Correct(Guid by, int quantity, Money? unitPrice, DateTime at, Guid? venueId, Guid? eventId, NightCalendar calendar, DateTime nowUtc)
+    /// <param name="occasion">Cuándo y dónde fue en realidad, con el evento en el que estaba: sale de él si a la nueva hora ya no cuenta.</param>
+    public void Correct(Guid by, int quantity, Money? unitPrice, Occasion occasion, NightCalendar calendar, DateTime nowUtc)
     {
         DemandAuthor(by);
+        if (occasion.Event?.Id != EventId) throw new DomainException("Al corregir una consumición no se cambia de evento.");
         if (RoundId is not null && quantity != Quantity) throw new DomainException("Es de una ronda: la cantidad la puso quien invitó.");
         var (oldVenue, oldNight) = (VenueId, Night);
         Count(quantity);
-        Place(at, calendar, nowUtc);
-        (UnitPrice, VenueId, EventId) = (unitPrice, venueId, eventId);
+        Place(occasion.At, calendar, nowUtc);
+        (UnitPrice, VenueId) = (unitPrice, occasion.VenueId);
+        if (occasion.Event?.Keeps(ParticipantId, occasion.At) == false) EventId = null;
         Raise(new ConsumptionCorrected(Id, ParticipantId, oldVenue, VenueId, oldNight, Night));
     }
 
