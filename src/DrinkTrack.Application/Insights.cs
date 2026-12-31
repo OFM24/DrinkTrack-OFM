@@ -8,7 +8,8 @@ using DrinkTrack.Domain.Ports;
 namespace DrinkTrack.Application;
 
 public sealed record NightView(DateOnly Date, int Points, int Drinks, decimal StandardUnits, int Venues);
-public sealed record StopView(Guid? VenueId, string? VenueName, DateTime From, DateTime To, int Points, IReadOnlyList<string> Drinks);
+/// <param name="IsPrivate">Es la casa de otra persona: no se puede abrir.</param>
+public sealed record StopView(Guid? VenueId, string? VenueName, bool IsPrivate, DateTime From, DateTime To, int Points, IReadOnlyList<string> Drinks);
 public sealed record RouteView(DateOnly Date, int Points, int Drinks, decimal StandardUnits, IReadOnlyList<StopView> Stops);
 public sealed record SideView(PersonView Person, int Points, int Drinks, int Nights, string? FavoriteDrink, DrinkCategory? TopCategory, int RoundsPaidToOther, int EventsWon);
 public sealed record HeadToHeadView(SideView Me, SideView Other, int SharedNights, IReadOnlyList<string> SharedVenues);
@@ -26,8 +27,15 @@ public class Insights(IConsumptionRepository consumptions, IRoundRepository roun
         var facts = await consumptions.FactsAsync(new([me.Id], new(date, date)), ct);
         var stops = NightRoute.Of(facts);
         var places = await venues.GetAsync([.. stops.Select(s => s.VenueId).OfType<Guid>().Distinct()], ct);
-        return new(date, facts.Sum(f => f.Points), facts.Sum(f => f.Quantity), facts.Sum(f => f.StandardUnits), [.. stops.Select(s => new StopView(s.VenueId, s.VenueId is { } v ? places[v].NameFor(me.Id) : null, s.From, s.To,
-            s.Drinks.Sum(d => d.Points), [.. s.Drinks.GroupBy(d => d.DrinkName).Select(g => g.Sum(d => d.Quantity) is > 1 and var n ? $"{n} × {g.Key}" : g.Key)]))]);
+        return new(date, facts.Sum(f => f.Points), facts.Sum(f => f.Quantity), facts.Sum(f => f.StandardUnits), [.. stops.Select(View)]);
+
+        StopView View(RouteStop s)
+        {
+            var place = s.VenueId is { } v ? places[v] : null;
+            var drinks = s.Drinks.GroupBy(d => d.DrinkName).Select(g => (Name: g.Key, Count: g.Sum(d => d.Quantity)));
+            return new(s.VenueId, place?.NameFor(me.Id), place?.IsPrivateFor(me.Id) == true, s.From, s.To, s.Drinks.Sum(d => d.Points),
+                [.. drinks.Select(d => d.Count > 1 ? $"{d.Count} × {d.Name}" : d.Name)]);
+        }
     }
 
     public async Task<HeadToHeadView> CompareAsync(Me me, Guid other, CancellationToken ct = default)

@@ -16,8 +16,9 @@ public sealed record CorrectionData(int Quantity, DateTime At, Guid? VenueId = n
 public sealed record RoundData(Guid FormatId, IReadOnlyList<Guid> People, Guid? GroupId = null, Guid? VenueId = null, Guid? EventId = null, decimal? TotalCost = null, bool Confirmed = false);
 
 public sealed record ReactionView(ReactionType Type, int Count, bool Mine);
+/// <param name="IsVenuePrivate">Es la casa de otra persona: no se puede abrir.</param>
 public sealed record ConsumptionView(Guid Id, PersonView Person, bool IsMine, Guid FormatId, string DrinkName, string FormatName, DrinkCategory Category, int Quantity, int Points, decimal StandardUnits, decimal? Price,
-    DateTime ConsumedAt, Guid? VenueId, string? VenueName, string? EventName, Guid? RoundId, PersonView? InvitedBy, IReadOnlyList<ReactionView> Reactions);
+    DateTime ConsumedAt, Guid? VenueId, string? VenueName, bool IsVenuePrivate, string? EventName, Guid? RoundId, PersonView? InvitedBy, IReadOnlyList<ReactionView> Reactions);
 public sealed record RecordResult(ConsumptionView Consumption, IReadOnlyList<AchievementView> Unlocked, LimitView Limit);
 public sealed record RoundResult(Guid Id, IReadOnlyList<ConsumptionView> Consumptions, IReadOnlyList<AchievementView> Unlocked);
 
@@ -32,12 +33,23 @@ public class ConsumptionViews(IParticipantRepository participants, IVenueReposit
         var places = await venues.GetAsync(Ids(c => c.VenueId), ct);
         var parties = await events.GetAsync(Ids(c => c.EventId), ct);
         var mine = parties.Values.Any(e => e.GroupId is not null) ? (await groups.OfAsync(me.Id, ct)).Select(g => (Guid?)g.Id).ToHashSet() : [];
-        return [.. list.Select(c => new ConsumptionView(c.Id, new(c.ParticipantId, aliases.Alias(c.ParticipantId)), c.ParticipantId == me.Id, c.FormatId, c.DrinkName, c.FormatName, c.Category, c.Quantity, c.PointsAwarded, c.StandardUnits,
-            c.ParticipantId == me.Id ? c.UnitPrice?.Amount : null, // Lo que gasta cada uno es cosa suya.
-            c.ConsumedAt, c.VenueId, c.VenueId is { } v && places.TryGetValue(v, out var place) ? place.NameFor(me.Id) : null,
-            c.EventId is { } e && parties.TryGetValue(e, out var party) && (party.GroupId is null || mine.Contains(party.GroupId)) ? party.Name : null,
-            c.RoundId, c.RoundId is { } r && inviters.TryGetValue(r, out var by) ? new(by, aliases.Alias(by)) : null,
-            [.. c.Reactions.GroupBy(x => x.Type).OrderBy(g => g.Key).Select(g => new ReactionView(g.Key, g.Count(), g.Any(x => x.ParticipantId == me.Id)))]))];
+        return [.. list.Select(View)];
+
+        ConsumptionView View(Consumption c)
+        {
+            var isMine = c.ParticipantId == me.Id;
+            var place = c.VenueId is { } v ? places.GetValueOrDefault(v) : null;
+            var party = c.EventId is { } e ? parties.GetValueOrDefault(e) : null;
+            if (party?.GroupId is { } group && !mine.Contains(group)) party = null;
+            return new(c.Id, new(c.ParticipantId, aliases.Alias(c.ParticipantId)), isMine,
+                c.FormatId, c.DrinkName, c.FormatName, c.Category, c.Quantity, c.PointsAwarded, c.StandardUnits,
+                isMine ? c.UnitPrice?.Amount : null, // Lo que gasta cada uno es cosa suya.
+                c.ConsumedAt, c.VenueId, place?.NameFor(me.Id), place?.IsPrivateFor(me.Id) == true, party?.Name,
+                c.RoundId, c.RoundId is { } r && inviters.TryGetValue(r, out var by) ? new(by, aliases.Alias(by)) : null, Reactions(c));
+        }
+
+        IReadOnlyList<ReactionView> Reactions(Consumption c) =>
+            [.. c.Reactions.GroupBy(x => x.Type).OrderBy(g => g.Key).Select(g => new ReactionView(g.Key, g.Count(), g.Any(x => x.ParticipantId == me.Id)))];
 
         IReadOnlyCollection<Guid> Ids(Func<Consumption, Guid?> id) => [.. list.Select(id).OfType<Guid>().Distinct()];
     }

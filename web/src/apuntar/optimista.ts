@@ -14,7 +14,7 @@ export const esProvisional = (c: ConsumptionView) => c.id.startsWith('provisiona
 export function provisional(yo: SessionView, b: Bebida, cantidad: number, lugar: Lugar | null, evento: string | null, cuando?: string): ConsumptionView {
   return {
     id: `provisional-${siguiente++}`, person: { id: yo.id, alias: yo.alias }, isMine: true, formatId: b.formatId, drinkName: b.drinkName, formatName: b.formatName, category: b.category, quantity: cantidad, points: b.points * cantidad,
-    standardUnits: 0, price: null, consumedAt: cuando ?? new Date().toISOString(), venueId: lugar?.id ?? null, venueName: lugar?.name ?? null, eventName: evento, roundId: null, invitedBy: null, reactions: []
+    standardUnits: 0, price: null, consumedAt: cuando ?? new Date().toISOString(), venueId: lugar?.id ?? null, venueName: lugar?.name ?? null, isVenuePrivate: false, eventName: evento, roundId: null, invitedBy: null, reactions: []
   };
 }
 

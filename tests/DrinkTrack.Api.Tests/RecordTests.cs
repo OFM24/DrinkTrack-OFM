@@ -147,7 +147,21 @@ public class RecordTests(ApiFactory api)
         Assert.DoesNotContain((await luis.ReadAsync("/locales")).AsArray(), v => v!.Text("id") == house);
         Assert.Equal(NotFound, await luis.GetStatusAsync($"/locales/{house}"));
         var id = (await ana.DrinkAsync(await ana.Http.FormatAsync(), house))["consumption"]!.Text("id");
-        Assert.Equal("Una casa", (await luis.ReadAsync("/actividad"))["consumptions"]!.AsArray().Single(c => c!.Text("id") == id)!.Text("venueName"));
+        async Task<(string, bool)> SeenBy(Person who)
+        {
+            var c = (await who.ReadAsync("/actividad"))["consumptions"]!.AsArray().Single(c => c!.Text("id") == id)!;
+            return (c.Text("venueName"), c["isVenuePrivate"]!.GetValue<bool>());
+        }
+        Assert.Equal(("Una casa", true), await SeenBy(luis));
+        Assert.Equal(("Casa de Ana", false), await SeenBy(ana));
+
+        // Una ronda en casa de Ana: en la ruta de Luis sale la parada, pero no se puede abrir.
+        var group = await ana.SendAsync("/grupos", new { name = "Casa" });
+        await luis.SendAsync("/grupos/entrar", new { code = group.Text("inviteCode") });
+        await ana.SendAsync("/rondas", new { formatId = await ana.Http.FormatAsync(), people = new[] { luis.Id }, venueId = house, confirmed = true });
+        var night = (await luis.ReadAsync("/noches"))[0]!.Text("date");
+        var stop = (await luis.ReadAsync($"/noches/{night}"))["stops"]!.AsArray().Single()!;
+        Assert.Equal(("Una casa", true), (stop.Text("venueName"), stop["isPrivate"]!.GetValue<bool>()));
         Assert.Equal(0, await api.QueryAsync<long>($"SELECT COUNT(*) FROM venue_mayors WHERE venue_id = '{house}'")); // Una casa no se disputa.
 
         var admin = await api.PersonAsync(admin: true);

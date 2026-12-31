@@ -33,8 +33,10 @@ public class Venue : AggregateRoot
     public static string KeyOf(Guid createdBy, VenueDetails d) =>
         $"{new NormalizedVenueName(d.Name).Value}|{Text.Normalize(d.Locality ?? "")}{(d.Type == VenueType.Home ? "|" + createdBy : "")}";
 
-    /// <summary>El nombre de una casa solo lo ve quien la creó.</summary>
-    public string NameFor(Guid viewer) => Type == VenueType.Home && viewer != CreatedBy ? "Una casa" : Name;
+    /// <summary>De una casa ajena no se sabe ni cómo se llama, y no se puede abrir.</summary>
+    public bool IsPrivateFor(Guid viewer) => Type == VenueType.Home && viewer != CreatedBy;
+
+    public string NameFor(Guid viewer) => IsPrivateFor(viewer) ? "Una casa" : Name;
 
     public void Edit(Guid by, bool admin, VenueDetails details)
     {

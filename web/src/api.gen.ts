@@ -1723,6 +1723,7 @@ export interface components {
             /** Format: uuid */
             venueId: null | string;
             venueName: null | string;
+            isVenuePrivate: boolean;
             eventName: null | string;
             /** Format: uuid */
             roundId: null | string;
@@ -2057,6 +2058,7 @@ export interface components {
             /** Format: uuid */
             venueId: null | string;
             venueName: null | string;
+            isPrivate: boolean;
             /** Format: date-time */
             from: string;
             /** Format: date-time */

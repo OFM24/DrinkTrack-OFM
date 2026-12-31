@@ -24,7 +24,7 @@ function Camino({ fecha }: { fecha: string }) {
   if (!r) return <p className="suave" role="status">Cargando…</p>;
   return <section className="panel relleno bloque">
     <Cifras datos={[['Paradas', r.stops.length], ['Bebidas', r.drinks], ['UBE', numero(r.standardUnits)], ['Puntos', r.points]]} />
-    <ol className="camino">{r.stops.map((p, i) => <li key={i}><span className="suave pequeno">{hora(p.from)}{hora(p.to) !== hora(p.from) && ` – ${hora(p.to)}`}</span><strong>{!p.venueId ? 'Sin local' : p.venueName === 'Una casa' ? p.venueName : <Link to={`/locales/${p.venueId}`}>{p.venueName}</Link>}</strong><span>{p.drinks.join(', ')} <span className="suave">+{p.points}</span></span></li>)}</ol>
+    <ol className="camino">{r.stops.map((p, i) => <li key={i}><span className="suave pequeno">{hora(p.from)}{hora(p.to) !== hora(p.from) && ` – ${hora(p.to)}`}</span><strong>{!p.venueId ? 'Sin local' : p.isPrivate ? p.venueName : <Link to={`/locales/${p.venueId}`}>{p.venueName}</Link>}</strong><span>{p.drinks.join(', ')} <span className="suave">+{p.points}</span></span></li>)}</ol>
   </section>;
 }
 

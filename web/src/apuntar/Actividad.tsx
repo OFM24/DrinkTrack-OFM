@@ -43,7 +43,7 @@ export function Actividad({ ambito, vacio }: { ambito: Ambito; vacio?: ReactNode
   </>;
 }
 
-const Lugar = ({ c }: { c: ConsumptionView }) => <>{c.venueName && <> en {c.venueName === 'Una casa' ? 'una casa' : <Link to={`/locales/${c.venueId}`}>{c.venueName}</Link>}</>}{c.eventName && <span className="suave"> · {c.eventName}</span>}</>;
+const Lugar = ({ c }: { c: ConsumptionView }) => <>{c.venueName && <> en {c.isVenuePrivate ? 'una casa' : <Link to={`/locales/${c.venueId}`}>{c.venueName}</Link>}</>}{c.eventName && <span className="suave"> · {c.eventName}</span>}</>;
 
 function Una({ c }: { c: ConsumptionView }) {
   const { corregir } = useApuntador();

@@ -8,7 +8,7 @@ import { atenderVuelta } from '../src/sesion';
 
 const ANA = { id: 'ana', alias: 'Ana' }, LUIS = { id: 'luis', alias: 'Luis' };
 const limit = { units: 0, spent: 0, unitsLimit: null, budget: null, period: 'Night' as const, level: null };
-const consumicion = (id: string, mas: Partial<ConsumptionView> = {}): ConsumptionView => ({ id, person: LUIS, isMine: false, formatId: 'tercio', drinkName: 'Cerveza', formatName: 'Tercio', category: 'Beer', quantity: 1, points: 3, standardUnits: 1.3, price: null, consumedAt: new Date(Date.now() - 180_000).toISOString(), venueId: 'pepe', venueName: 'Bar Pepe', eventName: null, roundId: null, invitedBy: null, reactions: [], ...mas });
+const consumicion = (id: string, mas: Partial<ConsumptionView> = {}): ConsumptionView => ({ id, person: LUIS, isMine: false, formatId: 'tercio', drinkName: 'Cerveza', formatName: 'Tercio', category: 'Beer', quantity: 1, points: 3, standardUnits: 1.3, price: null, consumedAt: new Date(Date.now() - 180_000).toISOString(), venueId: 'pepe', venueName: 'Bar Pepe', isVenuePrivate: false, eventName: null, roundId: null, invitedBy: null, reactions: [], ...mas });
 const formato = (id: string, name: string, points: number) => ({ id, name, volumeMl: 330, alcoholPercentage: 5, standardUnits: 1.3, points, guidePrice: 2.8, archived: false });
 const bebidas: DrinkView[] = [{ id: 'cerveza', name: 'Cerveza', category: 'Beer', archived: false, formats: [formato('cana', 'Caña', 2), formato('tercio', 'Tercio', 3)] }, { id: 'vermut', name: 'Vermut', category: 'Vermouth', archived: false, formats: [formato('vaso', 'Vaso', 2)] }];
 const local = (id: string, name: string): VenueView => ({ id, name, type: 'Bar', locality: null, latitude: null, longitude: null, archived: false, canEdit: true, mayor: null, visits: 1, lastVisit: new Date().toISOString() });
@@ -64,6 +64,23 @@ test('repetir la última es un toque, se ve antes de que conteste el servidor y 
   expect(escrituras()).toMatchObject([{ ruta: '/consumiciones', cuerpo: { formatId: 'tercio', quantity: 1, venueId: 'pepe', at: null, confirmed: false } }]);
   await userEvent.click(screen.getByText('Deshacer'));
   expect(escrituras().at(-1)).toMatchObject({ metodo: 'DELETE', ruta: '/consumiciones/nueva' });
+});
+
+test('la casa de otra persona no lleva a su ficha', async () => {
+  feed = { ...feed, consumptions: [consumicion('en-casa', { venueName: 'Una casa', isVenuePrivate: true })] };
+  responder = ruta => {
+    if (ruta === '/noches') return json([{ date: '2026-12-12', points: 6, drinks: 2, standardUnits: 2.6, venues: 2 }]);
+    if (!ruta.startsWith('/noches/')) return undefined;
+    const parada = { venueId: 'pepe', from: '2026-12-12T21:00:00Z', to: '2026-12-12T21:00:00Z', points: 3, drinks: ['Cerveza'] };
+    const stops = [{ ...parada, venueName: 'Una casa', isPrivate: true }, { ...parada, venueName: 'Bar Pepe', isPrivate: false }];
+    return json({ date: '2026-12-12', points: 6, drinks: 2, standardUnits: 2.6, stops });
+  };
+  const { unmount } = abrir();
+  expect((await screen.findByText(/en una casa$/)).querySelector('a')).toBeNull();
+  unmount();
+  abrir('#/ruta');
+  expect((await screen.findByText('Una casa')).closest('a')).toBeNull();
+  expect(screen.getAllByText('Bar Pepe').some(e => e.closest('.camino a'))).toBe(true);
 });
 
 test('dos toques seguidos solo apuntan una', async () => {
