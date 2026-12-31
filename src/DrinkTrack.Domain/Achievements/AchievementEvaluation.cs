@@ -11,6 +11,16 @@ public static class AchievementEvaluationService
 {
     public const int LateHour = 4;
 
+    /// <summary>Los que salen de lo que ha tomado. Todos se dan una sola vez.</summary>
+    private static readonly string[] FromHistory =
+    [
+        AchievementCodes.First, AchievementCodes.Crawler, AchievementCodes.LastStanding, AchievementCodes.Sommelier, AchievementCodes.Regular,
+        AchievementCodes.IronStreak, AchievementCodes.Explorer, AchievementCodes.Taster, AchievementCodes.Centurion
+    ];
+
+    /// <summary>Si queda alguno que dependa de lo que ha tomado. Si no, se puede evaluar sin leer toda su historia, y sale lo mismo.</summary>
+    public static bool NeedsHistory(IReadOnlySet<AchievementKey> owned) => FromHistory.Any(code => !owned.Contains(new(code)));
+
     /// <summary>Lo que se merece y aún no tiene. Llamarlo otra vez con lo ya concedido no da nada nuevo.</summary>
     public static IReadOnlyList<AchievementKey> Evaluate(AchievementEvidence e, IReadOnlySet<AchievementKey> owned, NightCalendar calendar)
     {

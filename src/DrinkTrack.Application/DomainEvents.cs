@@ -92,16 +92,29 @@ public class GrantAchievements(IConsumptionRepository consumptions, IRoundReposi
     {
         var triggers = events.OfType<ConsumptionRecorded>().GroupBy(e => e.ParticipantId).ToDictionary(g => g.Key, g => g.Last().ConsumptionId);
         var won = events.OfType<DrinkingEventClosed>().Where(e => e.MvpId is not null).ToLookup(e => e.MvpId!.Value, e => e.EventId);
-        var people = triggers.Keys.Concat(events.OfType<ConsumptionCorrected>().Select(e => e.ParticipantId)).Concat(events.OfType<RoundRecorded>().Select(e => e.InvitedBy))
-            .Concat(events.OfType<VenueMayorChanged>().Select(e => e.MayorId)).Concat(won.Select(w => w.Key)).ToHashSet();
-        foreach (var person in people)
+        var people = triggers.Keys
+            .Concat(events.OfType<ConsumptionCorrected>().Select(e => e.ParticipantId))
+            .Concat(events.OfType<RoundRecorded>().Select(e => e.InvitedBy))
+            .Concat(events.OfType<VenueMayorChanged>().Select(e => e.MayorId))
+            .Concat(won.Select(w => w.Key));
+        foreach (var person in people.ToHashSet())
         {
-            var facts = await consumptions.FactsAsync(new([person]), ct);
-            var evidence = new AchievementEvidence(facts, await rounds.CountAsync(person, ct), StreakCalculatorService.Weekends(facts.Select(f => f.Night), calendar.NightOf(clock.Now())), await mayoralties.HasBeenMayorAsync(person, ct), [.. won[person]]);
             var owned = (await achievements.OfAsync(person, ct)).Select(a => a.Key).ToHashSet();
+            var evidence = await EvidenceAsync(person, owned, [.. won[person]], ct);
             foreach (var key in AchievementEvaluationService.Evaluate(evidence, owned, calendar))
-                achievements.Add(new ParticipantAchievement(person, key, triggers.TryGetValue(person, out var consumption) ? consumption : null, Guid.TryParse(key.Context, out var party) ? party : null, clock.Now()));
+            {
+                Guid? consumption = triggers.TryGetValue(person, out var trigger) ? trigger : null;
+                Guid? party = Guid.TryParse(key.Context, out var context) ? context : null;
+                achievements.Add(new(person, key, consumption, party, clock.Now()));
+            }
         }
+    }
+
+    private async Task<AchievementEvidence> EvidenceAsync(Guid person, IReadOnlySet<AchievementKey> owned, IReadOnlyCollection<Guid> won, CancellationToken ct)
+    {
+        IReadOnlyList<ConsumptionFact> facts = AchievementEvaluationService.NeedsHistory(owned) ? await consumptions.FactsAsync(new([person]), ct) : [];
+        var weekends = StreakCalculatorService.Weekends(facts.Select(f => f.Night), calendar.NightOf(clock.Now()));
+        return new(facts, await rounds.CountAsync(person, ct), weekends, await mayoralties.HasBeenMayorAsync(person, ct), won);
     }
 }
 

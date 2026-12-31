@@ -81,6 +81,26 @@ public class ScoreTests
     }
 
     [Fact]
+    public void Sin_logros_pendientes_de_la_historia_sale_lo_mismo_sin_leerla()
+    {
+        // Una historia que los merece todos: así, si se añade uno y no se dice que sale de ella, falla.
+        var facts = Enumerable.Range(0, 40).SelectMany(day => Enumerable.Range(0, 4).Select(i =>
+            Fact(at: Now.AddDays(-day).AddHours(i * 2), venue: Id(100 + i + day % 10), points: 5, drink: new string('x', 1 + i + day % 10), category: (DrinkCategory)i))).ToList();
+        var evidence = new AchievementEvidence(facts, 5, new(4, 4), true, [Id(1)]);
+        var all = AchievementEvaluationService.Evaluate(evidence, new HashSet<AchievementKey>(), Calendar).ToHashSet();
+        Assert.Equal(12, all.Count);
+        var withoutHistory = evidence with { Facts = [], Weekends = StreakInfo.None };
+        foreach (var pending in all)
+        {
+            var owned = all.Except([pending]).ToHashSet();
+            Assert.Equal([pending], AchievementEvaluationService.Evaluate(evidence, owned, Calendar));
+            if (!AchievementEvaluationService.NeedsHistory(owned)) Assert.Equal([pending], AchievementEvaluationService.Evaluate(withoutHistory, owned, Calendar));
+        }
+        Assert.False(AchievementEvaluationService.NeedsHistory(all));
+        Assert.True(AchievementEvaluationService.NeedsHistory(new HashSet<AchievementKey>()));
+    }
+
+    [Fact]
     public void Cara_a_cara()
     {
         ConsumptionFact[] facts = [Fact(Ana, venue: Bar, points: 5), Fact(Ana, Now.AddDays(-1), Pub), Fact(Ana, Now.AddDays(-2), party: Id(9), drink: "Vino", category: DrinkCategory.Wine, quantity: 5),
