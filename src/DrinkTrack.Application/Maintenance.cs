@@ -15,10 +15,14 @@ public class Maintenance(IEventRepository events, IMayoraltyRepository mayoralti
         return expired.Count;
     }, ct);
 
-    public Task RefreshMayorsAsync(CancellationToken ct = default) => unit.InTurnAsync(async () =>
+    /// <summary>Un turno por local: con todos en el mismo, nadie podría apuntar nada hasta acabar con el último.</summary>
+    public async Task RefreshMayorsAsync(CancellationToken ct = default)
     {
-        foreach (var mayor in await mayoralties.CurrentAsync(ct)) await mayors.RefreshAsync(mayor.VenueId, ct);
-        await unit.SaveAsync(ct);
-        return true;
-    }, ct);
+        foreach (var mayor in await mayoralties.CurrentAsync(ct))
+            await unit.InTurnAsync(async () =>
+            {
+                await mayors.RefreshAsync(mayor.VenueId, ct);
+                await unit.SaveAsync(ct);
+            }, ct);
+    }
 }
