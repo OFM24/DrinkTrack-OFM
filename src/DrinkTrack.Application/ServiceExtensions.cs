@@ -10,7 +10,7 @@ public static class ServiceExtensions
     public static IServiceCollection AddDrinkTrackApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<Access>().AddScoped<Profiles>().AddScoped<DrinkCatalog>().AddScoped<VenueDirectory>().AddScoped<Rankings>().AddScoped<Groups>().AddScoped<Events>()
+        services.AddScoped<Access>().AddScoped<Sessions>().AddScoped<Profiles>().AddScoped<DrinkCatalog>().AddScoped<VenueDirectory>().AddScoped<Rankings>().AddScoped<Groups>().AddScoped<Events>()
             .AddScoped<ConsumptionViews>().AddScoped<ConsumptionLog>().AddScoped<Feed>().AddScoped<Insights>().AddScoped<MayorKeeper>().AddScoped<Maintenance>();
         return services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>()
             .AddScoped<IDomainEventHandler, UpdateStreaks>().AddScoped<IDomainEventHandler, UpdateMayors>().AddScoped<IDomainEventHandler, UpdateLeaders>()

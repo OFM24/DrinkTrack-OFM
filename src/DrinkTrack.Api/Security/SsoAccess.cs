@@ -6,7 +6,6 @@ using System.Text.RegularExpressions;
 using DrinkTrack.Api.Adapters;
 using DrinkTrack.Application;
 using DrinkTrack.Domain.Common;
-using DrinkTrack.Domain.Ports;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
@@ -101,7 +100,7 @@ public static class SsoAccess
         {
             var user = CoreUserId.Parse(person.FindFirstValue("sub"));
             var participant = await http.RequestServices.GetRequiredService<Profiles>().EnsureAsync(user, person.FindFirstValue("name"), http.RequestAborted);
-            await http.RequestServices.GetRequiredService<AccessSessions>().OpenAsync(http, participant, admin, person.FindFirstValue("sid"));
+            await http.RequestServices.GetRequiredService<AccessSessions>().OpenAsync(http, new(participant, admin), person.FindFirstValue("sid"));
             http.Response.Redirect("/");
         }
         catch (DomainException ex)
@@ -112,7 +111,7 @@ public static class SsoAccess
     }
 
     /// <summary>Al cerrar la sesión en el SSO se cierra también aquí (OpenID Connect Back-Channel Logout).</summary>
-    private static async Task<IResult> BackChannelLogoutAsync(HttpContext http, IOptionsMonitor<OpenIdConnectOptions> options, IAccessSessionRepository sessions, CancellationToken ct)
+    private static async Task<IResult> BackChannelLogoutAsync(HttpContext http, IOptionsMonitor<OpenIdConnectOptions> options, Sessions sessions, CancellationToken ct)
     {
         if (!http.Request.HasFormContentType || (await http.Request.ReadFormAsync(ct))["logout_token"].ToString() is not { Length: > 0 } token) return Results.BadRequest();
         var sso = options.Get(Scheme);
@@ -123,7 +122,7 @@ public static class SsoAccess
         var session = jwt.TryGetPayloadValue<string>("sid", out var sid) ? sid : null;
         var user = Guid.TryParse(jwt.Subject, out var id) ? new CoreUserId(id) : null;
         if (session is null && user is null) return Results.BadRequest();
-        await sessions.RemoveFromSsoAsync(session, user, ct);
+        await sessions.CloseFromSsoAsync(session, user, ct);
         return Results.Ok();
     }
 

@@ -107,6 +107,24 @@ public class AccessTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task La_sesion_caduca_y_en_la_base_de_datos_solo_esta_su_hash()
+    {
+        var http = api.Anonymous();
+        var user = Guid.NewGuid();
+        var back = await api.EnterAsync(http, user, roles: "miembro");
+        Assert.Equal("/", back);
+        Assert.Equal(64, await api.QueryAsync<long>($"SELECT LENGTH(s.hash) FROM access_sessions s JOIN participants p ON p.id = s.participant_id WHERE p.core_user_id = '{user}'"));
+        try
+        {
+            api.Clock.Ahead = TimeSpan.FromMinutes(119);
+            Assert.Equal(OK, await http.GetAsync("/api/sesion").StatusAsync());
+            api.Clock.Ahead = TimeSpan.FromMinutes(120) + TimeSpan.FromSeconds(1);
+            Assert.Equal(Unauthorized, await http.GetAsync("/api/sesion").StatusAsync());
+        }
+        finally { api.Clock.Ahead = default; }
+    }
+
+    [Fact]
     public async Task Las_direcciones_de_vuelta_usan_la_publica_aunque_el_proxy_la_pierda()
     {
         await using var other = api.With(new() { ["DrinkTrack:PublicUrl"] = "https://fit.example.com:7443/" });
