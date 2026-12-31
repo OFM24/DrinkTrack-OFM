@@ -24,9 +24,18 @@ public static class ServiceExtensions
         var version = new MySqlServerVersion(configuration["DrinkTrack:MySqlVersion"] ?? "8.4.0");
         services.AddDbContext<DrinkTrackDbContext>(o => o.UseMySql(connection, version, m => m.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddScoped<IParticipantRepository, ParticipantRepository>().AddScoped<IAccessSessionRepository, AccessSessionRepository>().AddScoped<IGroupRepository, GroupRepository>()
-            .AddScoped<IDrinkRepository, DrinkRepository>().AddScoped<IVenueRepository, VenueRepository>().AddScoped<IEventRepository, EventRepository>().AddScoped<IConsumptionRepository, ConsumptionRepository>()
-            .AddScoped<IRoundRepository, RoundRepository>().AddScoped<IAchievementRepository, AchievementRepository>().AddScoped<ILeadershipRepository, LeadershipRepository>();
+        services.AddScoped<IParticipantRepository, ParticipantRepository>();
+        services.AddScoped<IAccessSessionRepository, AccessSessionRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IDrinkRepository, DrinkRepository>();
+        services.AddScoped<IVenueRepository, VenueRepository>();
+        services.AddScoped<IMayoraltyRepository, MayoraltyRepository>();
+        services.AddScoped<IEventRepository, EventRepository>();
+        services.AddScoped<IConsumptionRepository, ConsumptionRepository>();
+        services.AddScoped<IRoundRepository, RoundRepository>();
+        services.AddScoped<IAchievementRepository, AchievementRepository>();
+        services.AddScoped<INoticeRepository, NoticeRepository>();
+        services.AddScoped<ILeadershipRepository, LeadershipRepository>();
         services.AddSingleton(new DataBaseInitializer(connection));
 
         // El driver no atiende a la cancelación mientras negocia la conexión: el límite va en la cadena.

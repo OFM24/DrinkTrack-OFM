@@ -71,9 +71,14 @@ public interface IVenueRepository
     Task<IReadOnlyList<Venue>> ListAsync(Guid viewer, CancellationToken ct = default);
     Task<IReadOnlyDictionary<Guid, Venue>> GetAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
     void Add(Venue venue);
+}
 
-    Task<Mayoralty?> MayorAsync(Guid venue, CancellationToken ct = default);
-    Task<IReadOnlyList<Mayoralty>> MayorsAsync(CancellationToken ct = default);
+public interface IMayoraltyRepository
+{
+    /// <summary>La vigente de un local, para cambiarla.</summary>
+    Task<Mayoralty?> CurrentAsync(Guid venue, CancellationToken ct = default);
+    /// <summary>Las vigentes de todos los locales, solo para leerlas.</summary>
+    Task<IReadOnlyList<Mayoralty>> CurrentAsync(CancellationToken ct = default);
     Task<IReadOnlyList<Mayoralty>> HistoryAsync(Guid venue, int take, CancellationToken ct = default);
     Task<bool> HasBeenMayorAsync(Guid participant, CancellationToken ct = default);
     void Add(Mayoralty mayoralty);
@@ -131,9 +136,13 @@ public interface IAchievementRepository
     Task<IReadOnlyList<ParticipantAchievement>> OfAsync(Guid participant, CancellationToken ct = default);
     Task<IReadOnlyDictionary<Guid, int>> EventsWonAsync(IReadOnlyCollection<Guid> participants, CancellationToken ct = default);
     void Add(ParticipantAchievement achievement);
+}
+
+public interface INoticeRepository
+{
     void Add(Notice notice);
     /// <param name="groups">Grupos cuyos avisos privados se pueden leer.</param>
-    Task<IReadOnlyList<Notice>> NoticesAsync(IReadOnlyCollection<Guid>? participants, IReadOnlyCollection<Guid> groups, DateTime? after, DateTime? before, int take, CancellationToken ct = default);
+    Task<IReadOnlyList<Notice>> LatestAsync(IReadOnlyCollection<Guid>? participants, IReadOnlyCollection<Guid> groups, DateTime? after, DateTime? before, int take, CancellationToken ct = default);
 }
 
 public interface ILeadershipRepository

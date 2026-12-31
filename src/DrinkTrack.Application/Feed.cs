@@ -15,7 +15,7 @@ public sealed record NamedView(Guid Id, string Name);
 /// <summary>Lo necesario para apuntar en uno o dos toques.</summary>
 public sealed record HomeView(IReadOnlyList<QuickFormat> Quick, QuickFormat? Last, NamedView? Venue, NamedView? Event, int TonightPoints, int TonightDrinks, LimitView Limit, Guid? DefaultGroupId);
 
-public class Feed(IConsumptionRepository consumptions, IDrinkRepository drinks, IVenueRepository venues, IEventRepository events, IGroupRepository groups, IParticipantRepository participants, IAchievementRepository achievements,
+public class Feed(IConsumptionRepository consumptions, IDrinkRepository drinks, IVenueRepository venues, IEventRepository events, IGroupRepository groups, IParticipantRepository participants, IAchievementRepository achievements, INoticeRepository notices,
     Access access, Profiles profiles, ConsumptionViews views, NightCalendar calendar, TimeProvider clock)
 {
     private const int Page = 30;
@@ -27,8 +27,8 @@ public class Feed(IConsumptionRepository consumptions, IDrinkRepository drinks, 
         var more = latest.Count >= Page;
         var people = scope.Participants ?? scope.Event?.Participants.Select(p => p.ParticipantId).ToList();
         var mine = (await groups.OfAsync(me.Id, ct)).ToDictionary(g => g.Id, g => g.Name);
-        var notices = await achievements.NoticesAsync(people, scope.Group is { } g ? [g.Id] : scope.Event is { } e ? (e.GroupId is { } of ? [of] : []) : [.. mine.Keys], more ? latest[^1].ConsumedAt : null, before, Page, ct);
-        return new(await views.OfAsync(me, latest, ct), await NoticesAsync(me, notices, mine, ct), more ? latest[^1].ConsumedAt : null);
+        var recent = await notices.LatestAsync(people, scope.Group is { } g ? [g.Id] : scope.Event is { } e ? (e.GroupId is { } of ? [of] : []) : [.. mine.Keys], more ? latest[^1].ConsumedAt : null, before, Page, ct);
+        return new(await views.OfAsync(me, latest, ct), await NoticesAsync(me, recent, mine, ct), more ? latest[^1].ConsumedAt : null);
     }
 
     public async Task<HomeView> HomeAsync(Me me, CancellationToken ct = default)
@@ -46,14 +46,14 @@ public class Feed(IConsumptionRepository consumptions, IDrinkRepository drinks, 
             party is null ? null : new(party.Id, party.Name), tonight.Sum(f => f.Points), tonight.Sum(f => f.Quantity), await profiles.LimitAsync(me.Id, ct), (await participants.GetAsync(me.Id, ct)).DefaultGroupId);
     }
 
-    private async Task<IReadOnlyList<NoticeView>> NoticesAsync(Me me, IReadOnlyList<Notice> notices, IReadOnlyDictionary<Guid, string> mine, CancellationToken ct)
+    private async Task<IReadOnlyList<NoticeView>> NoticesAsync(Me me, IReadOnlyList<Notice> list, IReadOnlyDictionary<Guid, string> mine, CancellationToken ct)
     {
-        if (notices.Count == 0) return [];
-        var aliases = await participants.AliasesAsync([.. notices.SelectMany(n => new[] { n.ParticipantId, n.PreviousId }).OfType<Guid>().Distinct()], ct);
-        var places = await venues.GetAsync([.. notices.Select(n => n.VenueId).OfType<Guid>().Distinct()], ct);
-        var parties = await events.GetAsync([.. notices.Select(n => n.EventId).OfType<Guid>().Distinct()], ct);
+        if (list.Count == 0) return [];
+        var aliases = await participants.AliasesAsync([.. list.SelectMany(n => new[] { n.ParticipantId, n.PreviousId }).OfType<Guid>().Distinct()], ct);
+        var places = await venues.GetAsync([.. list.Select(n => n.VenueId).OfType<Guid>().Distinct()], ct);
+        var parties = await events.GetAsync([.. list.Select(n => n.EventId).OfType<Guid>().Distinct()], ct);
         var catalog = (await achievements.CatalogAsync(ct)).ToDictionary(a => a.Code, a => a.Name);
-        return [.. notices.Select(n =>
+        return [.. list.Select(n =>
         {
             var party = n.EventId is { } e && parties.TryGetValue(e, out var p) && (p.GroupId is null || mine.ContainsKey(p.GroupId.Value)) ? p : null;
             return new NoticeView(n.Id, n.Kind, Person(n.ParticipantId), Person(n.PreviousId), n.VenueId is { } v && places.TryGetValue(v, out var place) ? place.NameFor(me.Id) : null,

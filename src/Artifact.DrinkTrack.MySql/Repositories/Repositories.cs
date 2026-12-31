@@ -71,9 +71,13 @@ public class VenueRepository(DrinkTrackDbContext db) : IVenueRepository
     public async Task<IReadOnlyDictionary<Guid, Venue>> GetAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
         ids.Count == 0 ? new Dictionary<Guid, Venue>() : await db.Venues.Where(v => ids.Contains(v.Id)).ToDictionaryAsync(v => v.Id, ct);
     public void Add(Venue venue) => db.Venues.Add(venue);
+}
 
-    public Task<Mayoralty?> MayorAsync(Guid venue, CancellationToken ct = default) => db.Mayoralties.SingleOrDefaultAsync(m => m.VenueId == venue && m.Until == null, ct);
-    public async Task<IReadOnlyList<Mayoralty>> MayorsAsync(CancellationToken ct = default) => await db.Mayoralties.Where(m => m.Until == null).ToListAsync(ct);
+public class MayoraltyRepository(DrinkTrackDbContext db) : IMayoraltyRepository
+{
+    public Task<Mayoralty?> CurrentAsync(Guid venue, CancellationToken ct = default) => db.Mayoralties.SingleOrDefaultAsync(m => m.VenueId == venue && m.Until == null, ct);
+    // Sin seguirlas: quien después cambie una en su turno debe leerla otra vez, no encontrarse esta copia.
+    public async Task<IReadOnlyList<Mayoralty>> CurrentAsync(CancellationToken ct = default) => await db.Mayoralties.AsNoTracking().Where(m => m.Until == null).ToListAsync(ct);
     public async Task<IReadOnlyList<Mayoralty>> HistoryAsync(Guid venue, int take, CancellationToken ct = default) =>
         await db.Mayoralties.Where(m => m.VenueId == venue).OrderByDescending(m => m.Until == null).ThenByDescending(m => m.Since).ThenByDescending(m => m.Id).Take(take).ToListAsync(ct);
     public Task<bool> HasBeenMayorAsync(Guid participant, CancellationToken ct = default) => db.Mayoralties.AnyAsync(m => m.HolderId == participant, ct);
@@ -124,9 +128,13 @@ public class AchievementRepository(DrinkTrackDbContext db) : IAchievementReposit
     public async Task<IReadOnlyDictionary<Guid, int>> EventsWonAsync(IReadOnlyCollection<Guid> participants, CancellationToken ct = default) =>
         await db.Unlocked.Where(a => a.Code == AchievementCodes.Mvp && participants.Contains(a.ParticipantId)).GroupBy(a => a.ParticipantId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
     public void Add(ParticipantAchievement achievement) => db.Unlocked.Add(achievement);
+}
+
+public class NoticeRepository(DrinkTrackDbContext db) : INoticeRepository
+{
     public void Add(Notice notice) => db.Notices.Add(notice);
 
-    public async Task<IReadOnlyList<Notice>> NoticesAsync(IReadOnlyCollection<Guid>? participants, IReadOnlyCollection<Guid> groups, DateTime? after, DateTime? before, int take, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Notice>> LatestAsync(IReadOnlyCollection<Guid>? participants, IReadOnlyCollection<Guid> groups, DateTime? after, DateTime? before, int take, CancellationToken ct = default)
     {
         var query = db.Notices.AsNoTracking().Where(n => n.GroupId != null && groups.Contains(n.GroupId.Value) || n.GroupId == null);
         if (participants is not null) query = query.Where(n => n.GroupId != null || n.ParticipantId != null && participants.Contains(n.ParticipantId.Value));

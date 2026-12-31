@@ -86,7 +86,7 @@ public class UpdateLeaders(IConsumptionRepository consumptions, IGroupRepository
 }
 
 /// <summary>Da los logros que falten. Repetirlo no da nada dos veces.</summary>
-public class GrantAchievements(IConsumptionRepository consumptions, IRoundRepository rounds, IVenueRepository venues, IAchievementRepository achievements, NightCalendar calendar, TimeProvider clock) : IDomainEventHandler
+public class GrantAchievements(IConsumptionRepository consumptions, IRoundRepository rounds, IMayoraltyRepository mayoralties, IAchievementRepository achievements, NightCalendar calendar, TimeProvider clock) : IDomainEventHandler
 {
     public async Task HandleAsync(IReadOnlyList<IDomainEvent> events, CancellationToken ct = default)
     {
@@ -97,7 +97,7 @@ public class GrantAchievements(IConsumptionRepository consumptions, IRoundReposi
         foreach (var person in people)
         {
             var facts = await consumptions.FactsAsync(new([person]), ct);
-            var evidence = new AchievementEvidence(facts, await rounds.CountAsync(person, ct), StreakCalculatorService.Weekends(facts.Select(f => f.Night), calendar.NightOf(clock.Now())), await venues.HasBeenMayorAsync(person, ct), [.. won[person]]);
+            var evidence = new AchievementEvidence(facts, await rounds.CountAsync(person, ct), StreakCalculatorService.Weekends(facts.Select(f => f.Night), calendar.NightOf(clock.Now())), await mayoralties.HasBeenMayorAsync(person, ct), [.. won[person]]);
             var owned = (await achievements.OfAsync(person, ct)).Select(a => a.Key).ToHashSet();
             foreach (var key in AchievementEvaluationService.Evaluate(evidence, owned, calendar))
                 achievements.Add(new ParticipantAchievement(person, key, triggers.TryGetValue(person, out var consumption) ? consumption : null, Guid.TryParse(key.Context, out var party) ? party : null, clock.Now()));
@@ -106,7 +106,7 @@ public class GrantAchievements(IConsumptionRepository consumptions, IRoundReposi
 }
 
 /// <summary>Lo que se cuenta en la actividad.</summary>
-public class PublishNotices(IAchievementRepository achievements, IEventRepository parties, TimeProvider clock) : IDomainEventHandler
+public class PublishNotices(INoticeRepository notices, IEventRepository parties, TimeProvider clock) : IDomainEventHandler
 {
     public async Task HandleAsync(IReadOnlyList<IDomainEvent> events, CancellationToken ct = default)
     {
@@ -123,7 +123,7 @@ public class PublishNotices(IAchievementRepository achievements, IEventRepositor
                 DrinkingEventClosed x => new Notice(NoticeKind.EventClosed, x.MvpId, now) { EventId = x.EventId, GroupId = x.GroupId },
                 _ => null
             };
-            if (notice is not null) achievements.Add(notice);
+            if (notice is not null) notices.Add(notice);
         }
     }
 }

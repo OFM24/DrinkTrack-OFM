@@ -21,13 +21,13 @@ public sealed record MayorView(PersonView Person, int Points, DateTime Since, Da
 public sealed record VenueView(Guid Id, string Name, VenueType Type, string? Locality, decimal? Latitude, decimal? Longitude, bool Archived, bool CanEdit, MayorView? Mayor, int Visits, DateTime? LastVisit);
 public sealed record VenueDetail(VenueView Venue, int WindowDays, IReadOnlyList<RankingRow> Ranking, IReadOnlyList<MayorView> Mayors);
 
-public class VenueDirectory(IVenueRepository venues, IConsumptionRepository consumptions, IParticipantRepository participants, Rankings rankings, IUnitOfWork unit, NightCalendar calendar, TimeProvider clock)
+public class VenueDirectory(IVenueRepository venues, IMayoraltyRepository mayoralties, IConsumptionRepository consumptions, IParticipantRepository participants, Rankings rankings, IUnitOfWork unit, NightCalendar calendar, TimeProvider clock)
 {
     /// <summary>Primero donde ha estado hace menos: es lo que se busca al apuntar.</summary>
     public async Task<IReadOnlyList<VenueView>> ListAsync(Me me, CancellationToken ct = default)
     {
         var mine = await MineAsync(me, null, ct);
-        var mayors = (await venues.MayorsAsync(ct)).ToDictionary(m => m.VenueId);
+        var mayors = (await mayoralties.CurrentAsync(ct)).ToDictionary(m => m.VenueId);
         var aliases = await participants.AliasesAsync([.. mayors.Values.Select(m => m.HolderId).Distinct()], ct);
         return [.. (await venues.ListAsync(me.Id, ct)).Select(v => View(me, v, mayors.GetValueOrDefault(v.Id), aliases, mine[v.Id])).OrderByDescending(v => v.LastVisit).ThenBy(v => v.Name)];
     }
@@ -35,7 +35,7 @@ public class VenueDirectory(IVenueRepository venues, IConsumptionRepository cons
     public async Task<VenueDetail> GetAsync(Me me, Guid id, CancellationToken ct = default)
     {
         var venue = await FindAsync(me, id, ct);
-        var history = venue.Type == VenueType.Home ? [] : await venues.HistoryAsync(id, 20, ct);
+        var history = venue.Type == VenueType.Home ? [] : await mayoralties.HistoryAsync(id, 20, ct);
         var aliases = await participants.AliasesAsync([.. history.Select(m => m.HolderId).Distinct()], ct);
         return new(View(me, venue, history.FirstOrDefault(m => m.Until is null), aliases, (await MineAsync(me, id, ct))[id]), VenueMayorService.WindowDays,
             await rankings.RowsAsync(me, new(VenueId: id, Range: MayorKeeper.Window(calendar, clock.Now())), ct), [.. history.Select(m => View(m, aliases))]);
@@ -80,18 +80,18 @@ public class VenueDirectory(IVenueRepository venues, IConsumptionRepository cons
 }
 
 /// <summary>Mantiene al alcalde de cada local.</summary>
-public class MayorKeeper(IVenueRepository venues, IConsumptionRepository consumptions, NightCalendar calendar, TimeProvider clock)
+public class MayorKeeper(IVenueRepository venues, IMayoraltyRepository mayoralties, IConsumptionRepository consumptions, NightCalendar calendar, TimeProvider clock)
 {
     public static NightRange Window(NightCalendar calendar, DateTime nowUtc) { var tonight = calendar.NightOf(nowUtc).Value; return new(tonight.AddDays(1 - VenueMayorService.WindowDays), tonight); }
 
     public async Task RefreshAsync(Guid venueId, CancellationToken ct = default)
     {
         if (await venues.FindAsync(venueId, ct) is not { } venue) return;
-        var (current, now) = (await venues.MayorAsync(venueId, ct), clock.Now());
+        var (current, now) = (await mayoralties.CurrentAsync(venueId, ct), clock.Now());
         IReadOnlyList<Tally> tallies = venue.Type == VenueType.Home ? [] : await consumptions.TallyAsync(new(VenueId: venueId, Range: Window(calendar, now)), ct); // Una casa no se disputa.
         var elected = VenueMayorService.Elect(tallies, current?.HolderId);
         if (elected is not null && elected.ParticipantId == current?.HolderId) { current.Update(elected.Points); return; }
         current?.End(now);
-        if (elected is not null) venues.Add(new Mayoralty(venueId, elected.ParticipantId, elected.Points, current?.HolderId, now));
+        if (elected is not null) mayoralties.Add(new(venueId, elected.ParticipantId, elected.Points, current?.HolderId, now));
     }
 }
