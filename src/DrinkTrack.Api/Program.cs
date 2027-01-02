@@ -22,6 +22,8 @@ var options = builder.Configuration.GetSection("DrinkTrack").Get<DrinkTrackOptio
 options.Proxies.RemoveAll(string.IsNullOrWhiteSpace); // docker-compose pasa vacío lo que no se define.
 if (!options.Sso.IsComplete)
     throw new InvalidOperationException("DrinkTrack:Sso necesita Authority (una URL), ClientId y ClientSecret: solo se entra por el SSO.");
+if (options.Drop.Url is { } drop && !(drop.IsAbsoluteUri && (drop.Scheme == Uri.UriSchemeHttps || builder.Environment.IsDevelopment())))
+    throw new InvalidOperationException("DrinkTrack:Drop:Url debe ser una dirección completa con https: con cada foto viaja un token.");
 builder.WebHost.ConfigureKestrel(k =>
 {
     k.AddServerHeader = false;
@@ -31,6 +33,7 @@ builder.WebHost.ConfigureKestrel(k =>
 services.AddDrinkTrackMySql(builder.Configuration);
 services.AddDrinkTrackApplication();
 services.AddSingleton(new NightCalendar(options.NightCutoffHour));
+DropPhotos.Add(services, options.Drop);
 if (options.Maintenance)
     services.AddHostedService<MaintenanceWorker>();
 services.AddScoped<AccessSessions>();

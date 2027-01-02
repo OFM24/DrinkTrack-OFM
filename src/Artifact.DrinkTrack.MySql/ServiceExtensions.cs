@@ -35,6 +35,7 @@ public static class ServiceExtensions
         services.AddScoped<IMayoraltyRepository, MayoraltyRepository>();
         services.AddScoped<IEventRepository, EventRepository>();
         services.AddScoped<IConsumptionRepository, ConsumptionRepository>();
+        services.AddScoped<IDiscardedPhotoRepository, DiscardedPhotoRepository>();
         services.AddScoped<IRoundRepository, RoundRepository>();
         services.AddScoped<IAchievementRepository, AchievementRepository>();
         services.AddScoped<INoticeRepository, NoticeRepository>();

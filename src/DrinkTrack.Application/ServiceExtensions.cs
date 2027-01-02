@@ -17,7 +17,7 @@ public static class ServiceExtensions
             .AddScoped<Feed>()
             .AddScoped<Insights>()
             .AddScoped<Rankings>();
-        services.AddScoped<ConsumptionLog>().AddScoped<Rounds>().AddScoped<Groups>().AddScoped<Events>();
+        services.AddScoped<ConsumptionLog>().AddScoped<Photos>().AddScoped<Rounds>().AddScoped<Groups>().AddScoped<Events>();
         services.AddScoped<DrinkCatalog>().AddScoped<VenueDirectory>().AddScoped<Maintenance>();
         services.AddScoped<Access>().AddScoped<OccasionFinder>().AddScoped<Limits>().AddScoped<MayorKeeper>();
         services.AddScoped<ConsumptionViews>().AddScoped<EventViews>().AddScoped<NoticeViews>();
@@ -28,6 +28,7 @@ public static class ServiceExtensions
         services.AddScoped<IDomainEventHandler, UpdateLeaders>();
         services.AddScoped<IDomainEventHandler, GrantAchievements>();
         services.AddScoped<IDomainEventHandler, PublishNotices>();
+        services.AddScoped<IDomainEventHandler, QueuePhotoDeletions>();
         services.AddScoped<IDomainEventHandler, LogDomainEvents>();
         // El mismo que usan los casos de uso, para que vean lo que ha recibido.
         services.AddScoped<UnlockedAchievements>().AddScoped<IDomainEventHandler>(s => s.GetRequiredService<UnlockedAchievements>());

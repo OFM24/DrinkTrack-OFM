@@ -1,4 +1,4 @@
-import { crearApi, type Metodo } from '@ofm24/ui';
+import { ErrorApi, crearApi, type Metodo } from '@ofm24/ui';
 import { QueryClient, infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type {
   BalanceView,
@@ -25,17 +25,22 @@ export const sesionAbierta = (abierta: boolean) => {
   conSesion = abierta;
 };
 
+const SIN_CONEXION = 'No hay conexión con el servidor. No se ha guardado.';
+const CABECERAS = { 'X-Requested-With': 'panel' };
+
+/** La sesión dura poco a propósito. Si caduca a mitad, el SSO suele renovarla sin preguntar y se vuelve a la misma página. */
+function alCaducar() {
+  if (!conSesion) return;
+  conSesion = false;
+  sessionStorage.setItem('volver', location.hash);
+  location.href = '/api/sso/entrar';
+}
+
 const pedir = crearApi({
-  cabeceras: () => ({ 'X-Requested-With': 'panel' }),
-  sinConexion: 'No hay conexión con el servidor. No se ha guardado.',
+  cabeceras: () => CABECERAS,
+  sinConexion: SIN_CONEXION,
   mensajes: { 400: 'Revisa los datos: falta alguno o no es válido.' },
-  // La sesión dura poco a propósito. Si caduca a mitad, el SSO suele renovarla sin preguntar y se vuelve a la misma página.
-  alCaducar: () => {
-    if (!conSesion) return;
-    conSesion = false;
-    sessionStorage.setItem('volver', location.hash);
-    location.href = '/api/sso/entrar';
-  }
+  alCaducar
 });
 
 let renovar = () => {};
@@ -45,6 +50,23 @@ export async function api<T = void>(metodo: Metodo, ruta: string, cuerpo?: unkno
   const respuesta = await pedir<T>(metodo, ruta, cuerpo, señal);
   if (metodo !== 'GET') renovar();
   return respuesta;
+}
+
+/** El archivo va tal cual en el cuerpo, sin pasar por JSON. */
+export async function enviarFoto(consumicion: string, foto: File) {
+  const respuesta = await fetch(`/api/consumiciones/${consumicion}/foto`, {
+    method: 'PUT',
+    headers: { ...CABECERAS, 'Content-Type': 'application/octet-stream' },
+    body: foto
+  }).catch(() => {
+    throw new ErrorApi(0, SIN_CONEXION);
+  });
+  if (!respuesta.ok) {
+    if (respuesta.status === 401) alCaducar();
+    const problema = (await respuesta.json().catch(() => null)) as { detail?: string } | null;
+    throw new ErrorApi(respuesta.status, problema?.detail ?? 'No se ha podido guardar la foto.');
+  }
+  renovar();
 }
 
 export function crearCliente() {

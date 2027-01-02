@@ -40,6 +40,7 @@ public class UnitOfWork(DrinkTrackDbContext db, IDomainEventDispatcher dispatche
 
     public async Task<T> InTurnAsync<T>(Func<Task<T>> work, CancellationToken ct = default)
     {
+        db.ChangeTracker.Clear(); // Lo leído antes del turno puede haber cambiado.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         // La primera orden: hasta que no le toca no se lee nada, así que lo que lee ya incluye lo que guardó el anterior.
         await db.Database.ExecuteSqlRawAsync("UPDATE `turns` SET `last` = `last` + 1 WHERE `id` = 1", ct);

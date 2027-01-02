@@ -21,6 +21,7 @@ public class DomainErrors(RequestDelegate next)
                         NotFoundException => StatusCodes.Status404NotFound,
                         ForbiddenException => StatusCodes.Status403Forbidden,
                         ConflictException => StatusCodes.Status409Conflict,
+                        UnavailableException => StatusCodes.Status503ServiceUnavailable,
                         _ => StatusCodes.Status400BadRequest,
                     }
                 )

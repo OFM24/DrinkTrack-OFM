@@ -7,9 +7,9 @@ Hexagonal: las dependencias van siempre hacia el dominio. Un test falla si algun
 | Proyecto | Contenido | Depende de |
 | --- | --- | --- |
 | `DrinkTrack.Domain` | Agregados, objetos de valor, servicios de dominio, eventos y puertos de persistencia | Nada |
-| `DrinkTrack.Application` | Casos de uso y manejadores de eventos | `Domain` |
+| `DrinkTrack.Application` | Casos de uso, manejadores de eventos y el puerto de las fotos (`IPhotoStorage`) | `Domain` |
 | `Artifact.DrinkTrack.MySql` | Artefacto SQL: scripts de esquema y datos (DbUp) y repositorios (EF Core) | `Domain` |
-| `DrinkTrack.Api` | Entrada web: endpoints, acceso con el SSO, mantenimiento periódico y panel | Todos |
+| `DrinkTrack.Api` | Entrada web: endpoints, acceso con el SSO, mantenimiento periódico, fotos en Drop (`DropPhotos`) y panel | Todos |
 
 ## Dominio
 
@@ -21,7 +21,7 @@ Hexagonal: las dependencias van siempre hacia el dominio. Un test falla si algun
 | `Venue` | `GeoCoordinates` | Único por nombre y localidad normalizados. Una casa es de quien la creó y no guarda coordenadas |
 | `Mayoralty` | | Un alcalde vigente por local; los anteriores quedan en el historial |
 | `DrinkingEvent` | `EventParticipant`, `EventSummary` | 31 días como mucho. Cerrado, ya no cambia |
-| `Consumption` | Copia de la bebida, `Reaction` | De 1 a 10 unidades, sin fechas futuras ni de hace más de un año. Solo la cambia quien la tomó. Cuenta para un evento si está en marcha y en él está quien bebe |
+| `Consumption` | Copia de la bebida, `Reaction`, `ConsumptionPhoto` | De 1 a 10 unidades, sin fechas futuras ni de hace más de un año. Solo la cambia quien la tomó. Cuenta para un evento si está en marcha y en él está quien bebe |
 | `Round` | `RoundRecipient` | Al menos otra persona, y todas del grupo o del evento. Se anula entera durante 12 horas |
 | `ParticipantAchievement` | | Una vez por logro, o por evento en el MVP. No se retira |
 | `RankingLeadership` | | El líder de cada mes, entre todos y en cada grupo |
@@ -38,6 +38,7 @@ Se atienden en la misma transacción que el cambio que los provoca, y juntos: un
 | --- | --- |
 | `ConsumptionRecorded` | Rachas, alcalde del local, líder del mes y logros |
 | `ConsumptionCorrected`, `ConsumptionDeleted` | Lo mismo, también para el local y la jornada de antes. Los logros ya conseguidos se quedan |
+| `PhotoDiscarded` | Anota la foto para borrarla de Drop |
 | `RoundRecorded` | Logros de quien invita |
 | `DrinkingEventClosed` | Logro de MVP y aviso en la actividad |
 | `VenueMayorChanged`, `RankingLeaderChanged`, `AchievementUnlocked`, `StreakMilestoneReached` | Aviso en la actividad |
@@ -48,9 +49,13 @@ El aviso personal no necesita evento: se calcula al leer y va en la respuesta de
 
 El doble toque, el alcalde y el líder dependen de lo que otra persona pueda estar apuntando en ese mismo instante. Tampoco basta con mirar solo lo propio para que un grupo tenga siempre un administrador, o para borrarlo al irse el último. Por eso todo lo que cambia consumiciones, rondas, eventos o los miembros de un grupo pasa por `IUnitOfWork.InTurnAsync`: bloquea la única fila de `turns` antes de leer nada y la suelta al confirmar. Cada turno dura unos milisegundos: la respuesta se monta después de confirmar, y la revisión de los alcaldes pide uno por local. También vale entre las dos versiones que conviven durante un despliegue.
 
+### Fotos sin restos
+
+El archivo está en Drop y la consumición aquí, así que no hay una transacción que abarque las dos cosas. Por eso la foto se apunta en `discarded_photos` **antes** de enviarla, con media hora de margen, como si sobrara. Al ponerla en la consumición se quita de ahí, en la misma transacción. Si algo se corta en medio (el móvil, Drop o esta aplicación), el mantenimiento la borra al cumplirse el plazo. Cambiarla, quitarla o borrar la consumición la vuelve a apuntar. Borrar en Drop se puede repetir, así que da igual que se pierda la respuesta.
+
 ### Lo que pasa solo con el tiempo
 
-`MaintenanceWorker` cierra cada minuto los eventos que han terminado y revisa cada hora los alcaldes, porque los puntos de hace más de 90 días dejan de contar aunque nadie apunte nada.
+`MaintenanceWorker` cierra cada minuto los eventos que han terminado y revisa cada hora los alcaldes, porque los puntos de hace más de 90 días dejan de contar aunque nadie apunte nada. También borra de Drop las fotos que sobran.
 
 ## Base de datos
 
@@ -69,6 +74,7 @@ erDiagram
     drinking_events |o--o{ consumptions : ""
     rounds |o--o{ consumptions : ""
     consumptions ||--o{ reactions : ""
+    consumptions ||--o| consumption_photos : ""
     rounds ||--|{ round_recipients : ""
     drinking_groups |o--o{ drinking_events : ""
     drinking_events ||--o{ event_participants : ""

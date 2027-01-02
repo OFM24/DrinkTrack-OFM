@@ -7,6 +7,7 @@ using DrinkTrack.Domain.Drinks;
 using DrinkTrack.Domain.Events;
 using DrinkTrack.Domain.Groups;
 using DrinkTrack.Domain.Participants;
+using DrinkTrack.Domain.Ports;
 using DrinkTrack.Domain.Rankings;
 using DrinkTrack.Domain.Rounds;
 using DrinkTrack.Domain.Venues;
@@ -28,6 +29,7 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
     public DbSet<DrinkingEvent> Events => Set<DrinkingEvent>();
     public DbSet<Round> Rounds => Set<Round>();
     public DbSet<Consumption> Consumptions => Set<Consumption>();
+    public DbSet<DiscardedPhoto> DiscardedPhotos => Set<DiscardedPhoto>();
     public DbSet<Achievement> Achievements => Set<Achievement>();
     public DbSet<ParticipantAchievement> Unlocked => Set<ParticipantAchievement>();
     public DbSet<Notice> Notices => Set<Notice>();
@@ -223,6 +225,21 @@ public class DrinkTrackDbContext(DbContextOptions<DrinkTrackDbContext> options) 
             Column(e, x => x.RoundId, "round_id");
             e.HasOne<Round>().WithMany().HasForeignKey(x => x.RoundId).OnDelete(DeleteBehavior.SetNull);
             Children(e, x => x.Reactions, "_reactions", "consumption_id");
+            e.Ignore(x => x.PhotoId);
+            e.OwnsOne(
+                x => x.Photo,
+                p =>
+                {
+                    p.ToTable("consumption_photos").WithOwner().HasForeignKey("consumption_id");
+                    p.Property(x => x.PhotoId).HasColumnName("photo_id");
+                }
+            );
+        });
+        model.Entity<DiscardedPhoto>(e =>
+        {
+            e.ToTable("discarded_photos").HasKey(x => x.PhotoId);
+            e.Property(x => x.PhotoId).HasColumnName("photo_id").ValueGeneratedNever();
+            Column(e, x => x.DueAt, "due_at");
         });
         model.Entity<Reaction>(e =>
         {

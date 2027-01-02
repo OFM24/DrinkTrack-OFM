@@ -9,6 +9,7 @@ import { api, consultas, type Ambito } from '../servidor';
 import { useYo } from '../sesion';
 import { REACCIONES, hace, plural } from '../textos';
 import { useApuntador } from './Apuntador';
+import { Fotos, PonerFoto } from './Foto';
 import { esProvisional, ponerReacciones, reaccionar } from './optimista';
 
 export type Entrada =
@@ -112,7 +113,8 @@ function Una({ c }: { c: ConsumptionView }) {
           {c.drinkName}, {c.formatName.toLowerCase()}
           <Lugar c={c} />
         </p>
-        <Pie c={c} />
+        <Fotos de={[c]} />
+        <Pie c={c} mia={c.isMine ? c : undefined} />
       </div>
       {c.isMine && !esProvisional(c) && (
         <Boton variante="solo" aria-label={`Corregir ${c.drinkName}`} onClick={() => corregir(c)}>
@@ -147,14 +149,16 @@ function Ronda({ todas, anular }: { todas: ConsumptionView[]; anular: (id: strin
           Ronda de {todas.length} × {primera.drinkName}, {primera.formatName.toLowerCase()}
           <Lugar c={primera} />, para {new Intl.ListFormat('es').format(otros)}
         </p>
-        <Pie c={primera} yaLaTengo={!!mia} />
+        <Fotos de={todas} />
+        <Pie c={primera} mia={mia} />
       </div>
       {(mia || invitoYo) && <Menu etiqueta="Más acciones de la ronda" opciones={acciones} />}
     </li>
   );
 }
 
-function Pie({ c, yaLaTengo = c.isMine }: { c: ConsumptionView; yaLaTengo?: boolean }) {
+/** @param mia La que se ha tomado quien mira, si es una de estas: a esa se le puede poner foto. */
+function Pie({ c, mia }: { c: ConsumptionView; mia: ConsumptionView | undefined }) {
   const cliente = useQueryClient();
   const { yoTambien } = useApuntador();
   if (esProvisional(c)) return <p className="suave pequeno">Guardando…</p>;
@@ -187,7 +191,8 @@ function Pie({ c, yaLaTengo = c.isMine }: { c: ConsumptionView; yaLaTengo?: bool
           </button>
         );
       })}
-      {!yaLaTengo && (
+      {mia && !mia.photoId && <PonerFoto c={mia} />}
+      {!mia && (
         <Boton
           className="tambien"
           onClick={() => {

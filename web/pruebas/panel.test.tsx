@@ -29,6 +29,7 @@ const consumicion = (id: string, mas: Partial<ConsumptionView> = {}): Consumptio
   roundId: null,
   invitedBy: null,
   reactions: [],
+  photoId: null,
   ...mas
 });
 const formato = (id: string, name: string, points: number) => ({
@@ -76,6 +77,7 @@ const grupo: GroupView = {
   ]
 };
 
+let conFotos = true;
 let feed: FeedView,
   inicio: HomeView,
   grupos: GroupView[],
@@ -88,6 +90,7 @@ const escrituras = () => peticiones.filter(p => p.metodo !== 'GET');
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  conFotos = true;
   [peticiones, responder, grupos] = [[], undefined, [grupo]];
   feed = { consumptions: [consumicion('de-luis')], notices: [], before: null };
   inicio = {
@@ -107,7 +110,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, { method, body }: RequestInit) => {
       const ruta = url.replace('/api', '');
-      const cuerpo = body ? (JSON.parse(String(body)) as Record<string, unknown>) : {};
+      const cuerpo = body instanceof File ? { archivo: body.name } : body ? (JSON.parse(String(body)) as Record<string, unknown>) : {};
       const metodo = method!;
       peticiones.push({ metodo, ruta, cuerpo });
       const propia = responder?.(ruta, metodo);
@@ -153,7 +156,7 @@ beforeEach(() => {
 function abrir(hash = '#/') {
   location.hash = hash;
   sesionAbierta(true);
-  return render(<App cliente={crearCliente()} inicial={{ ...ANA, isAdmin: false }} mensaje="" />);
+  return render(<App cliente={crearCliente()} inicial={{ ...ANA, isAdmin: false, hasPhotos: conFotos }} mensaje="" />);
 }
 
 test('repetir la última es un toque, se ve antes de que conteste el servidor y se puede deshacer', async () => {
@@ -290,6 +293,41 @@ test('una ronda exige a alguien más y recuerda la mesa', async () => {
     { ruta: '/rondas', cuerpo: { formatId: 'vaso', people: ['ana', 'luis'], groupId: 'pena', venueId: 'pepe', totalCost: 5.6 } }
   ]);
   expect(JSON.parse(localStorage.getItem('ronda-pena')!)).toEqual(['ana', 'luis']);
+});
+
+test('se añade una foto a lo propio, se ve y se puede quitar', async () => {
+  const mia = consumicion('mia', { person: ANA, isMine: true });
+  feed = { ...feed, consumptions: [mia, consumicion('de-luis', { photoId: 'f-luis' })] };
+  responder = (ruta, metodo) => {
+    if (!ruta.endsWith('/foto')) return undefined;
+    feed = { ...feed, consumptions: [{ ...mia, photoId: metodo === 'PUT' ? 'f-mia' : null }, ...feed.consumptions.slice(1)] };
+    return json(feed.consumptions[0]);
+  };
+  abrir();
+  const deLuis = await screen.findByLabelText('Foto de Luis: Cerveza');
+  expect(deLuis.querySelector('img')!.getAttribute('src')).toBe('/api/consumiciones/de-luis/foto/f-luis/miniatura');
+  expect(screen.getAllByText('Foto')).toHaveLength(1); // Solo en la suya.
+  await userEvent.upload(screen.getByLabelText('Foto de Cerveza'), new File(['x'], 'cana.jpg', { type: 'image/jpeg' }));
+  await userEvent.click(await screen.findByLabelText('Foto tuya: Cerveza'));
+  expect(escrituras()).toEqual([{ metodo: 'PUT', ruta: '/consumiciones/mia/foto', cuerpo: { archivo: 'cana.jpg' } }]);
+  expect(screen.queryByText('Foto')).toBeNull();
+  await userEvent.click(screen.getByText('Quitar'));
+  expect(await screen.findByText('Foto')).toBeTruthy();
+  expect(escrituras().at(-1)).toMatchObject({ metodo: 'DELETE', ruta: '/consumiciones/mia/foto' });
+});
+
+test('si la foto no vale se dice por qué, y sin almacén no se ofrece', async () => {
+  feed = { ...feed, consumptions: [consumicion('mia', { person: ANA, isMine: true })] };
+  responder = (ruta, metodo) => (metodo === 'PUT' && ruta.endsWith('/foto') ? json({ detail: 'La foto está dañada.' }, 400) : undefined);
+  const { unmount } = abrir();
+  await userEvent.upload(await screen.findByLabelText('Foto de Cerveza'), new File(['x'], 'cana.jpg', { type: 'image/jpeg' }));
+  expect(await screen.findByText('La foto está dañada.')).toBeTruthy();
+  expect(screen.getByText('Foto')).toBeTruthy(); // Se puede repetir.
+  unmount();
+  conFotos = false;
+  abrir();
+  await screen.findByText('Tú');
+  expect(screen.queryByText('Foto')).toBeNull();
 });
 
 test('sin grupos, la ronda explica qué falta', async () => {

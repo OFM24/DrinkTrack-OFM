@@ -1,3 +1,4 @@
+using DrinkTrack.Application.Ports;
 using DrinkTrack.Domain.Common;
 using DrinkTrack.Domain.Ports;
 
@@ -9,6 +10,8 @@ public class Maintenance(
     IMayoraltyRepository mayoralties,
     IConsumptionRepository consumptions,
     MayorKeeper mayors,
+    IDiscardedPhotoRepository discarded,
+    IPhotoStorage photos,
     IUnitOfWork unit,
     NightCalendar calendar,
     TimeProvider clock
@@ -27,6 +30,18 @@ public class Maintenance(
             },
             ct
         );
+
+    /// <summary>Una a una: si el almacén deja de responder a mitad, las que faltan esperan a la próxima vez.</summary>
+    public async Task DeletePhotosAsync(CancellationToken ct = default)
+    {
+        if (!photos.IsAvailable)
+            return;
+        foreach (var photo in await discarded.DueAsync(clock.Now(), 100, ct))
+        {
+            await photos.DeleteAsync(photo, ct);
+            await discarded.RemoveAsync(photo, ct);
+        }
+    }
 
     /// <summary>Un turno por local: con todos en el mismo, nadie podría apuntar nada hasta acabar con el último.</summary>
     public async Task RefreshMayorsAsync(CancellationToken ct = default)

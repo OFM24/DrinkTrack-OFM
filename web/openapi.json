@@ -503,6 +503,64 @@
         }
       }
     },
+    "/api/consumiciones/{id}/foto": {
+      "put": {
+        "tags": [
+          "ApiEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumptionView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "DrinkTrack.Api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumptionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rondas": {
       "post": {
         "tags": [
@@ -1664,7 +1722,8 @@
           "eventName",
           "roundId",
           "invitedBy",
-          "reactions"
+          "reactions",
+          "photoId"
         ],
         "type": "object",
         "properties": {
@@ -1758,6 +1817,13 @@
             "items": {
               "$ref": "#/components/schemas/ReactionView"
             }
+          },
+          "photoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -2888,7 +2954,8 @@
         "required": [
           "id",
           "alias",
-          "isAdmin"
+          "isAdmin",
+          "hasPhotos"
         ],
         "type": "object",
         "properties": {
@@ -2900,6 +2967,9 @@
             "type": "string"
           },
           "isAdmin": {
+            "type": "boolean"
+          },
+          "hasPhotos": {
             "type": "boolean"
           }
         }
@@ -3367,6 +3437,9 @@
   "tags": [
     {
       "name": "DrinkTrack.Api"
+    },
+    {
+      "name": "ApiEndpoints"
     },
     {
       "name": "SsoAccess"
