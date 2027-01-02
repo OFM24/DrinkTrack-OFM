@@ -1,10 +1,14 @@
 using System.Security.Claims;
 using DrinkTrack.Api.Security;
 using DrinkTrack.Application;
+using DrinkTrack.Application.Ports;
 using DrinkTrack.Domain.Common;
 using DrinkTrack.Domain.Consumptions;
 using DrinkTrack.Domain.Drinks;
 using DrinkTrack.Domain.Groups;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 
 namespace DrinkTrack.Api.Endpoints;
 
@@ -21,10 +25,10 @@ public static class ApiEndpoints
                     : Results.Problem("Falta la cabecera X-Requested-With.", statusCode: StatusCodes.Status400BadRequest)
         );
 
-        api.MapGet("/sesion", async (ClaimsPrincipal me, Profiles use, CancellationToken ct) =>
+        api.MapGet("/sesion", async (ClaimsPrincipal me, Profiles use, IPhotoStorage photos, CancellationToken ct) =>
         {
             var who = await use.WhoAsync(me.Me(), ct);
-            return new SessionView(who.Id, who.Alias, me.Me().IsAdmin);
+            return new SessionView(who.Id, who.Alias, me.Me().IsAdmin, photos.IsAvailable);
         });
         api.MapDelete("/sesion", async (HttpContext http, AccessSessions sessions) =>
         {
@@ -98,7 +102,34 @@ public static class ApiEndpoints
         g.MapPut("/{id:guid}/reaccion", (Guid id, ReactionRequest data, ClaimsPrincipal me, ConsumptionLog use, CancellationToken ct) =>
             use.ReactAsync(me.Me(), id, data.Type, ct)
         );
+        g.MapPut("/{id:guid}/foto", AddPhotoAsync);
+        g.MapDelete("/{id:guid}/foto", (Guid id, ClaimsPrincipal me, Photos use, CancellationToken ct) => use.RemoveAsync(me.Me(), id, ct));
+        MapPhoto(g, "miniatura", PhotoSize.Thumbnail);
+        MapPhoto(g, "vista", PhotoSize.Preview);
     }
+
+    /// <summary>El cuerpo es la foto, tal cual. Se envía a su almacén según llega, sin guardarla aquí.</summary>
+    private static Task<ConsumptionView> AddPhotoAsync(Guid id, HttpContext http, ClaimsPrincipal me, Photos use, CancellationToken ct)
+    {
+        if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+            size.MaxRequestBodySize = Math.Max(Photos.MaxBytes, http.Request.ContentLength ?? 0); // Si se pasa, lo dice el caso de uso.
+        // Con mala cobertura llega a trompicones.
+        if (http.Features.Get<IHttpMinRequestBodyDataRateFeature>() is { } rate)
+            rate.MinDataRate = new MinDataRate(100, TimeSpan.FromSeconds(30));
+        return use.AddAsync(me.Me(), id, http.Request.Body, http.Request.ContentLength, ct);
+    }
+
+    private static void MapPhoto(RouteGroupBuilder g, string path, PhotoSize size) =>
+        g.MapGet(
+                $"/{{id:guid}}/foto/{{foto:guid}}/{path}",
+                async (Guid id, Guid foto, HttpContext http, Photos use, CancellationToken ct) =>
+                {
+                    var photo = await use.OpenAsync(id, foto, size, ct);
+                    http.Response.Headers.CacheControl = "private, max-age=31536000, immutable"; // Otra foto tiene otra dirección.
+                    return Results.Stream(photo.Content, photo.Mime);
+                }
+            )
+            .ExcludeFromDescription();
 
     private static void MapRounds(RouteGroupBuilder g)
     {
@@ -204,7 +235,7 @@ public static class ApiEndpoints
         g.MapPost("/{id:guid}/cerrar", (Guid id, ClaimsPrincipal me, Events use, CancellationToken ct) => use.CloseAsync(me.Me(), id, ct));
     }
 
-    private sealed record SessionView(Guid Id, string Alias, bool IsAdmin);
+    private sealed record SessionView(Guid Id, string Alias, bool IsAdmin, bool HasPhotos);
 
     private sealed record MeTooRequest(bool Confirmed = false);
 

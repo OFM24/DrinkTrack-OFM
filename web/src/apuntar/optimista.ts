@@ -47,7 +47,8 @@ export function provisional(
     eventName: evento,
     roundId: null,
     invitedBy: null,
-    reactions: []
+    reactions: [],
+    photoId: null
   };
 }
 

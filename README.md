@@ -6,6 +6,7 @@ Registro social de lo que bebéis: puntos, rondas, eventos y rankings entre amig
 - **Rondas:** una para toda la mesa de una vez, y la cuenta de a quién le toca pagar.
 - **Grupos y eventos:** cada grupo tiene su ranking y su actividad. Un evento recoge solo lo que se apunta mientras dura, y al cerrarse da su resumen.
 - **Competición:** rankings por periodo, grupo, evento y tipo de bebida, alcalde de cada local, rachas, 12 logros, cara a cara y resumen del mes y del año.
+- **Fotos:** a cada bebida se le puede poner la suya. Las guarda [Drop-OFM](https://github.com/OFM24/Drop-OFM), pero nadie necesita acceso a Drop para subirlas ni para verlas.
 - **Consumo consciente:** cada bebida lleva sus UBE, y quien quiera se pone un aviso que solo ve él y que nunca le impide apuntar.
 
 El modelo de dominio, el esquema y las capas están en [docs/diseno.md](docs/diseno.md).
@@ -45,6 +46,8 @@ En la configuración de SSO-OFM (cambia el dominio). El secreto va fuera del rep
 ]
 ```
 
+Para las fotos, añade `"Audiencias": [ "drop" ]` a este cliente: es el permiso para llamar a Drop (ver [Fotos](#fotos)).
+
 Para dar acceso a alguien: asigna DrinkTrack a su empresa y, en la ficha del usuario, uno de los dos roles. Al entrar en el SSO verá DrinkTrack en «Mis aplicaciones».
 
 | Rol | Puede |
@@ -72,6 +75,8 @@ Para dar acceso a alguien: asigna DrinkTrack a su empresa y, en la ficha del usu
    | `DrinkTrack:Sso:ClientId` | Texto | `drinktrack` |
    | `DrinkTrack:Sso:ClientSecret` | Secreto | El del cliente registrado en el SSO |
    | `DrinkTrack:Sso:CaCertificate` | Texto | Solo si el certificado del SSO es de una autoridad propia: el de ella, en base64 y en una línea |
+   | `DrinkTrack:Drop:Url` | Texto | Opcional. Inicio de Drop, con https: `https://drop.example.com/`. Sin él no se ofrecen las fotos |
+   | `DrinkTrack:Drop:CaCertificate` | Texto | Solo si el certificado de Drop es de una autoridad propia, igual que el del SSO |
    | `DrinkTrack:NightCutoffHour` | Número | Opcional. Hora de Madrid a la que empieza otra jornada; 6 si no se indica |
 
 3. Añade la aplicación a `aplicaciones.json` de ZeroDeployer, con la key en su `.env`. En `Redes`, la red en la que esté MySQL:
@@ -103,11 +108,25 @@ Cada consumición guarda cómo era la bebida: cambiar el catálogo no altera los
 
 El catálogo inicial recoge lo que más se bebe en España según la [encuesta del Ministerio de Sanidad](https://www.sanidad.gob.es/va/estadEstudios/estadisticas/encuestaSaludEspana/ResumenEjecutivo_MONOGRAF1.pdf), en los [formatos habituales](https://www.theolivepress.es/spain-news/2022/08/05/this-helpful-map-shows-you-how-to-order-a-beer-in-spain/). Las UBE siguen las [tablas del ministerio](https://www.sanidad.gob.es/areas/promocionPrevencion/alcohol/documentosTecnicos/docs/ConsumoAlcohol_cuantoconsumo.pdf). Tamaños, graduaciones y precios son orientativos: cámbialos a los de tu zona.
 
+## Fotos
+
+El navegador habla solo con DrinkTrack, y DrinkTrack con la [API de aplicaciones de Drop](https://github.com/OFM24/Drop-OFM/blob/main/docs/api-aplicaciones.md), identificándose él y no el usuario. Hacen falta dos cosas:
+
+1. En el SSO, `drop` entre las audiencias de DrinkTrack: `Audiencias` en `Sso:Clientes`, o la casilla de Drop en la ficha de la aplicación.
+2. `DrinkTrack:Drop:Url`.
+
+- Una por bebida, de hasta 50 MB, en JPEG, PNG, WebP o HEIC. La pone, la cambia y la quita quien se la tomó.
+- **Solo se enseñan versiones sin la ubicación.** El original queda en Drop y DrinkTrack no lo entrega.
+- Al borrar la bebida o anular la ronda se borra también su foto, en un minuto como mucho. Si Drop no responde, se queda apuntada y se borra cuando vuelva.
+- Si Drop se cae, todo lo demás sigue funcionando.
+- Si hay un nginx delante, sube el límite de las peticiones: `client_max_body_size 51m`.
+
 ## Quién ve qué
 
 - **Todos los que tienen acceso** ven el ranking y la actividad generales: quién ha tomado qué y dónde.
 - **Un grupo** (su ranking, su actividad, sus rondas y sus eventos) solo existe para sus miembros. En la actividad general no sale el nombre de sus eventos.
 - **Una casa** aparece a los demás como «Una casa», y su ubicación no se guarda.
+- **Las fotos** las ve quien ve la bebida, es decir, todos los que tienen acceso. También las hechas en una casa: se sabe que es «Una casa», pero la foto enseña lo que enseñe.
 - **Precios, gasto y aviso personal** solo los ve cada uno.
 
 ## Panel

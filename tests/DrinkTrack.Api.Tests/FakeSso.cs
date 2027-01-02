@@ -12,6 +12,9 @@ namespace DrinkTrack.Api.Tests;
 public sealed class FakeSso : HttpMessageHandler
 {
     public const string Url = "https://sso.test/";
+
+    /// <summary>El que da a la aplicación, no a sus usuarios.</summary>
+    public const string AppToken = "token-de-drinktrack";
     private readonly RsaSecurityKey _key = new(RSA.Create(2048)) { KeyId = "k1" };
     public (Guid Id, string Name, string[] Roles, string Session) Person;
     public string? Nonce,
@@ -56,6 +59,11 @@ public sealed class FakeSso : HttpMessageHandler
             );
         }
         var form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
+        if (form["grant_type"] == "client_credentials")
+        {
+            Assert.Equal(("drinktrack", "secreto-sso"), (form["client_id"], form["client_secret"]));
+            return Json(new { access_token = AppToken, expires_in = 899 });
+        }
         Assert.Equal(("codigo", "secreto-sso"), (form["code"], form["client_secret"]));
         Assert.Equal(Challenge, Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"]!))));
         var claims = new Dictionary<string, object>

@@ -26,7 +26,8 @@ public sealed record ConsumptionView(
     string? EventName,
     Guid? RoundId,
     PersonView? InvitedBy,
-    IReadOnlyList<ReactionView> Reactions
+    IReadOnlyList<ReactionView> Reactions,
+    Guid? PhotoId
 );
 
 /// <summary>Completa las consumiciones con los nombres que puede ver quien pregunta.</summary>
@@ -77,7 +78,8 @@ public class ConsumptionViews(
                 party?.Name,
                 c.RoundId,
                 c.RoundId is { } r && inviters.TryGetValue(r, out var by) ? new(by, aliases.Alias(by)) : null,
-                Reactions(c)
+                Reactions(c),
+                c.PhotoId
             );
         }
 

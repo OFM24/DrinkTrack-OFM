@@ -30,6 +30,7 @@ services:
       ConnectionStrings__DrinkTrack: Server=mysql;Database=drinktrack;User ID=drinktrack;Password=${MYSQL_PASSWORD}
       DrinkTrack__MasterKey: ${DRINKTRACK_MASTER_KEY:?define DRINKTRACK_MASTER_KEY en .env}
       DrinkTrack__Proxies__0: ${DRINKTRACK_PROXY:-}
+      DrinkTrack__Drop__Url: ${DROP_URL:-}
       DrinkTrack__Sso__Authority: ${SSO_AUTHORITY:?define SSO_AUTHORITY en .env}
       DrinkTrack__Sso__ClientId: ${SSO_CLIENT_ID:-drinktrack}
       DrinkTrack__Sso__ClientSecret: ${SSO_CLIENT_SECRET:?define SSO_CLIENT_SECRET en .env}

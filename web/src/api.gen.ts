@@ -589,6 +589,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/consumiciones/{id}/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsumptionView"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsumptionView"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rondas": {
         parameters: {
             query?: never;
@@ -1729,6 +1787,8 @@ export interface components {
             roundId: null | string;
             invitedBy: null | components["schemas"]["PersonView"];
             reactions: components["schemas"]["ReactionView"][];
+            /** Format: uuid */
+            photoId: null | string;
         };
         CorrectionData: {
             /** Format: int32 */
@@ -2038,6 +2098,7 @@ export interface components {
             id: string;
             alias: string;
             isAdmin: boolean;
+            hasPhotos: boolean;
         };
         SideView: {
             person: components["schemas"]["PersonView"];

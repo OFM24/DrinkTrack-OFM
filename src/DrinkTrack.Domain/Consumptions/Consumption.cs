@@ -18,6 +18,9 @@ public sealed record ConsumptionCorrected(
 
 public sealed record ConsumptionDeleted(Guid ConsumptionId, Guid ParticipantId, Guid? VenueId, LogicalNightDate Night) : IDomainEvent;
 
+/// <summary>Una foto que ya no es de nadie: hay que borrarla de donde esté.</summary>
+public sealed record PhotoDiscarded(Guid PhotoId) : IDomainEvent;
+
 /// <summary>Parece un doble toque. Se puede repetir confirmándolo.</summary>
 public class DoubleTapException() : ConflictException("Acabas de apuntar lo mismo hace unos segundos. ¿Apuntar otra?");
 
@@ -52,6 +55,18 @@ public class Reaction
     public ReactionType Type { get; private set; }
 
     internal void Change(ReactionType type) => Type = type;
+}
+
+/// <summary>La foto que le ha puesto quien la tomó. Aquí solo está cuál es: el archivo lo guarda otra aplicación.</summary>
+public class ConsumptionPhoto
+{
+    private ConsumptionPhoto() { }
+
+    internal ConsumptionPhoto(Guid photoId) => PhotoId = photoId;
+
+    public Guid PhotoId { get; private set; }
+
+    internal void Change(Guid photoId) => PhotoId = photoId;
 }
 
 /// <summary>Qué se toma y cuánto.</summary>
@@ -108,6 +123,8 @@ public class Consumption : AggregateRoot
     public Guid? EventId { get; private set; }
     public Guid? RoundId { get; private set; }
     public IReadOnlyList<Reaction> Reactions => _reactions;
+    public ConsumptionPhoto? Photo { get; private set; }
+    public Guid? PhotoId => Photo?.PhotoId;
 
     /// <param name="occasion">Cuándo y dónde fue en realidad, con el evento en el que estaba: sale de él si a la nueva hora ya no cuenta.</param>
     public void Correct(Guid by, int quantity, Money? unitPrice, Occasion occasion, NightCalendar calendar, DateTime nowUtc)
@@ -133,7 +150,31 @@ public class Consumption : AggregateRoot
     }
 
     /// <summary>La borra su ronda al anularse.</summary>
-    internal void Discard() => Raise(new ConsumptionDeleted(Id, ParticipantId, VenueId, Night));
+    internal void Discard()
+    {
+        DiscardPhoto();
+        Raise(new ConsumptionDeleted(Id, ParticipantId, VenueId, Night));
+    }
+
+    /// <summary>Una por consumición: otra sustituye a la que hubiera.</summary>
+    public void AttachPhoto(Guid by, Guid photo)
+    {
+        DemandAuthor(by);
+        if (PhotoId == photo)
+            return;
+        DiscardPhoto();
+        if (Photo is null)
+            Photo = new(photo);
+        else
+            Photo.Change(photo);
+    }
+
+    public void RemovePhoto(Guid by)
+    {
+        DemandAuthor(by);
+        DiscardPhoto();
+        Photo = null;
+    }
 
     /// <summary>Una por persona: otra la sustituye y null la quita.</summary>
     public void React(Guid participant, ReactionType? type)
@@ -169,9 +210,15 @@ public class Consumption : AggregateRoot
         Night = calendar.NightOf(ConsumedAt);
     }
 
-    private void DemandAuthor(Guid by)
+    public void DemandAuthor(Guid by)
     {
         if (by != ParticipantId)
             throw new ForbiddenException("Solo puede cambiarla quien la tomó.");
+    }
+
+    private void DiscardPhoto()
+    {
+        if (PhotoId is { } old)
+            Raise(new PhotoDiscarded(old));
     }
 }

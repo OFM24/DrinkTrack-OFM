@@ -129,6 +129,27 @@ public interface IConsumptionRepository
     Task<IReadOnlyList<ConsumptionFact>> CompanyAsync(Guid participant, NightRange range, CancellationToken ct = default);
 }
 
+/// <summary>Fotos por borrar del almacén. Se anotan en la misma transacción que las deja sueltas.</summary>
+public interface IDiscardedPhotoRepository
+{
+    /// <param name="dueAt">Desde cuándo se puede borrar.</param>
+    void Add(Guid photo, DateTime dueAt);
+
+    /// <summary>En el acto, dentro de la transacción que haya. Quitar la que no está no es un error.</summary>
+    Task RemoveAsync(Guid photo, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> DueAsync(DateTime nowUtc, int max, CancellationToken ct = default);
+}
+
+public class DiscardedPhoto
+{
+    private DiscardedPhoto() { }
+
+    public DiscardedPhoto(Guid photoId, DateTime dueAt) => (PhotoId, DueAt) = (photoId, dueAt);
+
+    public Guid PhotoId { get; private set; }
+    public DateTime DueAt { get; private set; }
+}
+
 public interface IRoundRepository
 {
     Task<Round?> FindAsync(Guid id, CancellationToken ct = default);

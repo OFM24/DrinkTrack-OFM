@@ -8,4 +8,7 @@ public class NotFoundException(string message) : DomainException(message);
 
 public class ForbiddenException(string message) : DomainException(message);
 
+/// <summary>Falta algo de lo que se depende, y quizá vuelva solo.</summary>
+public class UnavailableException(string message, Exception? inner = null) : DomainException(message, inner);
+
 public class ConflictException(string message, Exception? inner = null) : DomainException(message, inner);

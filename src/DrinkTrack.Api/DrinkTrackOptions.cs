@@ -26,9 +26,20 @@ public class DrinkTrackOptions
     [Range(0, 12)]
     public int NightCutoffHour { get; set; } = 6;
     public SsoOptions Sso { get; set; } = new();
+    public DropOptions Drop { get; set; } = new();
 
     /// <summary>IP o redes (CIDR) de los proxies inversos cuyas cabeceras X-Forwarded-* se aceptan.</summary>
     public List<string> Proxies { get; set; } = [];
+}
+
+/// <summary>Drop-OFM, donde se guardan las fotos. En el SSO, esta aplicación debe tener la audiencia de Drop.</summary>
+public class DropOptions
+{
+    /// <summary>La de su inicio, con https. Sin ella no se ofrece añadir fotos.</summary>
+    public Uri? Url { get; set; }
+
+    /// <summary>Autoridad que firma su certificado, si no es pública. Igual que la del SSO.</summary>
+    public string CaCertificate { get; set; } = "";
 }
 
 public class SsoOptions

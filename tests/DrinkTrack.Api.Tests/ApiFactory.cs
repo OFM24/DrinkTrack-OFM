@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Web;
 using Artifact.DrinkTrack.MySql.Context;
 using DrinkTrack.Application;
+using DrinkTrack.Application.Ports;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -33,6 +34,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public string Connection { get; private set; } = "";
     private Dictionary<string, string> _settings = [];
     public FakeSso Sso { get; } = new();
+    public FakeDrop Drop { get; } = new();
     public Clock Clock { get; } = new();
 
     public async Task InitializeAsync()
@@ -65,12 +67,14 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 ["DrinkTrack:Sso:ClientId"] = "drinktrack",
                 ["DrinkTrack:Sso:ClientSecret"] = "secreto-sso",
                 ["DrinkTrack:Maintenance"] = "false",
+                ["DrinkTrack:Drop:Url"] = FakeDrop.Url,
             }.Concat(_settings)
         )
             builder.UseSetting(key, value);
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<TimeProvider>(Clock);
+            s.AddHttpClient(nameof(IPhotoStorage)).ConfigurePrimaryHttpMessageHandler(() => Drop);
             s.PostConfigure<OpenIdConnectOptions>("Sso", o =>
             {
                 o.Backchannel = new HttpClient(Sso);
